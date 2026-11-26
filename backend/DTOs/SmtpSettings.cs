@@ -21,6 +21,8 @@ namespace backend.DTOs
         public string EmailDestinatario { get; set; } = string.Empty;
         public byte[] PdfBytes { get; set; } = Array.Empty<byte>();
         public decimal NetoPagado { get; set; }
+        public decimal TotalDevengado { get; set; }
+        public decimal TotalDeducciones { get; set; }
     }
 
     public class EmailSendResultDto

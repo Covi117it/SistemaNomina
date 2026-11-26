@@ -65,7 +65,9 @@ namespace backend.Application.Features.Nomina.Commands
                     NombreEmpleado = item.NombreEmpleado ?? "Empleado",
                     EmailDestinatario = item.EmailDestinatario,
                     PdfBytes = pdfBytes,
-                    NetoPagado = item.NetoAPagar
+                    NetoPagado = item.NetoAPagar,
+                    TotalDevengado = item.TotalDevengado,
+                    TotalDeducciones = item.TotalDeducciones
                 });
             }
 
