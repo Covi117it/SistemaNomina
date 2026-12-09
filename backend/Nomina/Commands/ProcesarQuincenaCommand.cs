@@ -63,9 +63,17 @@ namespace backend.Application.Features.Nomina.Commands
             // Datos del período
             int anioVal = (command.Anio.HasValue && command.Anio.Value >= 2000) ? command.Anio.Value : DateTime.UtcNow.Year;
             int mesVal = (command.Mes.HasValue && command.Mes.Value >= 1 && command.Mes.Value <= 12) ? command.Mes.Value : DateTime.UtcNow.Month;
-            string quincenaVal = string.IsNullOrWhiteSpace(command.Quincena) ? "1Q" : command.Quincena;
-            string conceptoVal = string.IsNullOrWhiteSpace(command.Concepto) ? $"Nómina Quincenal {quincenaVal} - Mes {mesVal}" : command.Concepto;
+            string quincenaVal = TipoPagoNomina.NormalizarQuincena(command.Quincena);
+            string conceptoVal = string.IsNullOrWhiteSpace(command.Concepto)
+                ? TipoPagoNomina.ConstruirConcepto(quincenaVal, mesVal)
+                : command.Concepto;
             
+
+            // Normalizar cálculos en el servidor antes de calcular los totales de cabecera y persistir
+            foreach (var item in command.ItemsNomina)
+            {
+                item.NormalizarCalculos();
+            }
 
             // Guardado transaccional
             await using var transaction = await _db.Database.BeginTransactionAsync();
@@ -97,8 +105,6 @@ namespace backend.Application.Features.Nomina.Commands
                 foreach (var item in command.ItemsNomina)
                 {
                     empMap.TryGetValue(item.CodigoEmpleado, out var empInfo);
-
-                    item.NormalizarCalculos();
 
                     var detalle = new NominaDetalle
                     {

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using backend.Common;
 using backend.Data;
 using backend.DTOs;
 using backend.Services;
@@ -37,11 +38,7 @@ namespace backend.Application.Features.Nomina.Commands
             }
 
             // VALIDACIÓN: Evitar envío si hay empleados no registrados
-            var noRegistrados = command.Items.Where(i =>
-                !i.EmpleadoExiste ||
-                i.EStatusEmpleado == "NO_EXISTE" ||
-                (i.NombreEmpleado != null && i.NombreEmpleado.Contains("NO REGISTRADO"))
-            ).ToList();
+            var noRegistrados = NominaEmpleadoValidator.ObtenerNoRegistrados(command.Items);
 
             if (noRegistrados.Count > 0)
             {

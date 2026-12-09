@@ -139,7 +139,7 @@ namespace backend.Services.Excel
                         CodigoEmpleado = codigo.Trim(),
                         SueldoBase = sueldoBaseParsed,
                         TotalDevengado = totalDevengadoParsed,
-                        Quincena = ExcelHelper.ObtenerValorString(reader, colMap, "QUINCENA", "QUINCENA A", "PERIODO QUINCENA") ?? "1Q",
+                        Quincena = ExcelHelper.ObtenerValorString(reader, colMap, "QUINCENA", "QUINCENA A", "PERIODO QUINCENA") ?? string.Empty,
 
                         // Devengados
                         Incentivo = incentivo,

@@ -172,9 +172,9 @@ namespace backend.Endpoints
             group.MapGet("/periodo-sugerido", () =>
             {
                 var hoy = DateTime.Now;
-                string quincena = hoy.Day <= 15 ? "1Q" : "2Q";
+                string quincena = TipoPagoNomina.ObtenerQuincenaActual(hoy);
                 int mes = hoy.Month;
-                string concepto = $"Nómina Quincenal {quincena} - Mes {mes}";
+                string concepto = TipoPagoNomina.ConstruirConcepto(quincena, mes);
                 return Results.Ok(new
                 {
                     quincena,

@@ -6,6 +6,7 @@ import { FormSelect } from '../common/FormSelect';
 import { Mail } from 'lucide-react';
 import { PdfPaystubButton } from './PdfPaystubButton';
 import { Pagination } from '../common/Pagination';
+import { isUnregisteredEmployee } from '../../utils/nominaHelpers';
 
 export interface ExtendedNominaItem extends NominaItem {
   excluido?: boolean;
@@ -21,6 +22,8 @@ interface DistributionTableProps {
   onUpdateEmail: (codigoEmpleado: string, newEmail: string) => void;
   onToggleExclude: (codigoEmpleado: string, exclude: boolean) => void;
   onSelectPdfItem?: (item: NominaItem) => void;
+  simplifiedAmountMode?: boolean;
+  amountLabel?: string;
 }
 
 export const DistributionTable: React.FC<DistributionTableProps> = ({
@@ -28,6 +31,8 @@ export const DistributionTable: React.FC<DistributionTableProps> = ({
   onUpdateEmail,
   onToggleExclude,
   onSelectPdfItem,
+  simplifiedAmountMode = false,
+  amountLabel = 'Neto a Pagar',
 }) => {
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -67,20 +72,21 @@ export const DistributionTable: React.FC<DistributionTableProps> = ({
               <th className="py-3 px-3">Código</th>
               <th className="py-3 px-3">Empleado</th>
               <th className="py-3 px-3">Correo Destinatario</th>
-              <th className="py-3 px-3 text-right">Sueldo Base</th>
-              <th className="py-3 px-3 text-right">Total Devengado</th>
-              <th className="py-3 px-3 text-right">Total Deducciones</th>
-              <th className="py-3 px-3 text-right">Neto a Pagar</th>
+              {!simplifiedAmountMode && (
+                <>
+                  <th className="py-3 px-3 text-right">Sueldo Base</th>
+                  <th className="py-3 px-3 text-right">Total Devengado</th>
+                  <th className="py-3 px-3 text-right">Total Deducciones</th>
+                </>
+              )}
+              <th className="py-3 px-3 text-right">{amountLabel}</th>
               <th className="py-3 px-3 text-center">Acción de Envío</th>
               <th className="py-3 px-3 text-center">Volante</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
             {paginatedItems.map((item, idx) => {
-              const esInexistente =
-                !item.empleadoExiste ||
-                item.eStatusEmpleado === 'NO_EXISTE' ||
-                item.nombreEmpleado?.includes('NO REGISTRADO');
+              const esInexistente = isUnregisteredEmployee(item);
               const isExcluded = !!item.excluido || esInexistente;
 
               return (
@@ -111,15 +117,19 @@ export const DistributionTable: React.FC<DistributionTableProps> = ({
                       }`}
                     />
                   </td>
-                  <td className="py-3 px-3 text-right font-mono text-slate-600 font-medium">
-                    {formatCurrency(item.sueldoBase || 0)}
-                  </td>
-                  <td className="py-3 px-3 text-right font-mono font-bold text-slate-800">
-                    {formatCurrency(item.totalDevengado || 0)}
-                  </td>
-                  <td className="py-3 px-3 text-right font-mono font-bold text-rose-600">
-                    {formatCurrency(item.totalDeducciones || 0)}
-                  </td>
+                  {!simplifiedAmountMode && (
+                    <>
+                      <td className="py-3 px-3 text-right font-mono text-slate-600 font-medium">
+                        {formatCurrency(item.sueldoBase || 0)}
+                      </td>
+                      <td className="py-3 px-3 text-right font-mono font-bold text-slate-800">
+                        {formatCurrency(item.totalDevengado || 0)}
+                      </td>
+                      <td className="py-3 px-3 text-right font-mono font-bold text-rose-600">
+                        {formatCurrency(item.totalDeducciones || 0)}
+                      </td>
+                    </>
+                  )}
                   <td className="py-3 px-3 text-right font-mono font-black text-emerald-600">
                     {formatCurrency(item.netoAPagar || 0)}
                   </td>

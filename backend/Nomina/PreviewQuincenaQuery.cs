@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using backend.Common;
 using backend.Data;
 using backend.Services;
 using Microsoft.AspNetCore.Http;
@@ -55,36 +56,13 @@ namespace backend.Application.Features.Nomina.Queries
                 .ToListAsync();
             var empleadosMap = listaEmpleados.ToDictionary(e => e.Codigo.Trim(), StringComparer.OrdinalIgnoreCase);
 
-            int codigosNoEncontrados = 0;
-
-            foreach (var item in itemsNomina)
-            {
-                if (empleadosMap.TryGetValue(item.CodigoEmpleado, out var emp))
-                {
-                    item.NombreEmpleado = emp.Nombres;
-                    item.PuestoEmpleado = emp.Puesto;
-                    item.EStatusEmpleado = emp.EStatus;
-                    item.EmailDestinatario = emp.Email;
-                    item.EmpleadoExiste = true;
-                }
-                else
-                {
-                    item.NombreEmpleado = "⚠️ EMPLEADO NO REGISTRADO";
-                    item.PuestoEmpleado = "N/A";
-                    item.EStatusEmpleado = "NO_EXISTE";
-                    item.EmailDestinatario = null;
-                    item.EmpleadoExiste = false;
-                    codigosNoEncontrados++;
-                }
-            }
-
-            
+            int codigosNoEncontrados = NominaEmpleadoValidator.EnriquecerConCatalogo(itemsNomina, empleadosMap);
 
             decimal totalDevengado = itemsNomina.Sum(i => i.TotalDevengado);
             decimal totalDeducciones = itemsNomina.Sum(i => i.TotalDeducciones);
             decimal totalNeto = itemsNomina.Sum(i => i.NetoAPagar);
 
-            string quincenaSugerida = itemsNomina.FirstOrDefault()?.Quincena ?? (DateTime.UtcNow.Day <= 15 ? "1Q" : "2Q");
+            string quincenaSugerida = TipoPagoNomina.NormalizarQuincena(itemsNomina.FirstOrDefault()?.Quincena);
             int mesSugerido = DateTime.UtcNow.Month;
             return Results.Ok(new
             {

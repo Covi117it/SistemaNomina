@@ -31,15 +31,30 @@ export interface ResumenTotalesNomina {
 export interface PreviewNominaResponse {
   totalRegistros: number;
   codigosNoEncontrados: number;
-  resumenTotales: ResumenTotalesNomina;
-  items: NominaItem[];
-}
-
-export interface PreviewNominaResponse {
-  totalRegistros: number;
-  codigosNoEncontrados: number;
   quincenaSugerida?: string;
   mesSugerido?: number;
   resumenTotales: ResumenTotalesNomina;
   items: NominaItem[];
+}
+
+export interface NominaDetalleHistorico {
+  id?: number;
+  codigoEmpleado: string;
+  nombreEmpleadoSnapshot: string;
+  cedulaSnapshot?: string | null;
+  emailDestinatario?: string | null;
+  sueldoPeriodo?: number;
+  incentivo?: number;
+  reembolso?: number;
+  horasExtras?: number;
+  prestamo?: number;
+  cuotaCumpleanos?: number;
+  seguroVehiculo?: number;
+  seguroMedico?: number;
+  sfs?: number;
+  afp?: number;
+  isr?: number;
+  totalDevengado?: number;
+  totalDeducciones?: number;
+  netoPagado?: number;
 }

@@ -7,6 +7,8 @@ import { usePaystubEmailDispatcher } from '../../hooks/usePaystubEmailDispatcher
 import { ENDPOINTS } from '../../config/api';
 import { Pagination } from '../common/Pagination';
 import { useAuthorization } from '../../hooks/useAuthorization';
+import { formatCurrency } from '../../utils/formatters';
+import { getSueldoYDevengado, mapDetalleToNominaItem } from '../../utils/nominaHelpers';
 
 interface PayrollHistoryDetailProps {
   period: any;
@@ -25,51 +27,8 @@ export const PayrollHistoryDetail: React.FC<PayrollHistoryDetailProps> = ({
   const { sendingId, sentIds, sendSingleEmail } = usePaystubEmailDispatcher();
     const { canSendPaystubs } = useAuthorization();
 
-  const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat('es-DO', {
-      style: 'currency',
-      currency: 'DOP',
-      minimumFractionDigits: 2,
-    }).format(amount || 0);
-  };
-
-  const getSueldoYDevengado = (det: any) => {
-    let sueldo = det.sueldoPeriodo || 0;
-    let devengado = det.totalDevengado || 0;
-    const extras = (det.incentivo || 0) + (det.reembolso || 0) + (det.horasExtras || 0);
-
-    if (sueldo <= 0 && devengado > 0) {
-      sueldo = Math.max(0, devengado - extras);
-    } else if (devengado <= 0 && sueldo > 0) {
-      devengado = sueldo + extras;
-    }
-    return { sueldo, devengado };
-  };
-
   const handleSendSingleEmail = async (det: any) => {
-    const { sueldo, devengado } = getSueldoYDevengado(det);
-    const itemToDispatch: NominaItem = {
-      codigoEmpleado: det.codigoEmpleado,
-      nombreEmpleado: det.nombreEmpleadoSnapshot,
-      sueldoBase: sueldo,
-      quincena: period.quincena || '1Q',
-      incentivo: det.incentivo || 0,
-      reembolso: det.reembolso || 0,
-      horasExtras: det.horasExtras || 0,
-      prestamo: det.prestamo || 0,
-      cuotaCumpleanos: det.cuotaCumpleanos || 0,
-      seguroVehiculo: det.seguroVehiculo || 0,
-      seguroMedico: det.seguroMedico || 0,
-      sfs: det.sfs || 0,
-      afp: det.afp || 0,
-      isr: det.isr || 0,
-      totalDevengado: devengado,
-      totalDeducciones: det.totalDeducciones || 0,
-      netoAPagar: det.netoPagado || 0,
-      emailDestinatario: det.emailDestinatario,
-      empleadoExiste: true,
-    };
-
+    const itemToDispatch = mapDetalleToNominaItem(det, period.quincena || '1Q');
     await sendSingleEmail(det.id, itemToDispatch, period.concepto);
   };
 

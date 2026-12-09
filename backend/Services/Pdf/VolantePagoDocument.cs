@@ -11,6 +11,7 @@ namespace backend.Services.Pdf
     {
         private readonly NominaDetalle _detalle;
         private readonly string _conceptoPeriodo;
+        private readonly VolantePdfConfig _config;
 
         // Paleta de colores corporativa
         private const string PrimaryGreen = "#184E28";
@@ -24,11 +25,12 @@ namespace backend.Services.Pdf
         private const string CalcSvg = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><rect x='4' y='2' width='16' height='20' rx='2'/><line x1='8' y1='6' x2='16' y2='6'/><line x1='16' y1='14' x2='16' y2='18'/><circle cx='8' cy='10' r='1' fill='white'/><circle cx='12' cy='10' r='1' fill='white'/><circle cx='16' cy='10' r='1' fill='white'/><circle cx='8' cy='14' r='1' fill='white'/><circle cx='12' cy='14' r='1' fill='white'/><circle cx='8' cy='18' r='1' fill='white'/><circle cx='12' cy='18' r='1' fill='white'/></svg>";
         private const string CheckSvg = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#1E6B34' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'><polyline points='20 6 9 17 4 12'/></svg>";
 
-        public VolantePagoDocument(NominaDetalle detalle, string conceptoPeriodo)
+        public VolantePagoDocument(NominaDetalle detalle, string conceptoPeriodo, VolantePdfConfig? config = null)
         {
             PdfService.EnsureFontsRegistered();
             _detalle = detalle;
             _conceptoPeriodo = conceptoPeriodo;
+            _config = config ?? VolantePdfConfig.NominaQuincenal;
         }
 
         public DocumentMetadata GetMetadata() => DocumentMetadata.Default;
@@ -93,7 +95,7 @@ namespace backend.Services.Pdf
                 row.RelativeItem().AlignMiddle().Row(titleRow =>
                 {
                     titleRow.RelativeItem().PaddingRight(8).AlignMiddle().LineHorizontal(1).LineColor(LightBorder);
-                    titleRow.AutoItem().Text("COMPROBANTE DE PAGO DE NÓMINA").Bold().FontSize(11).FontColor(PrimaryGreen);
+                    titleRow.AutoItem().Text(_config.TituloEncabezado).Bold().FontSize(11).FontColor(PrimaryGreen);
                     titleRow.RelativeItem().PaddingLeft(8).AlignMiddle().LineHorizontal(1).LineColor(LightBorder);
                 });
             });
@@ -168,7 +170,7 @@ namespace backend.Services.Pdf
 
                     devCol.Item().PaddingTop(6);
 
-                    devCol.Item().Row(r => { r.RelativeItem().Text("SUELDO QUINCENAL").FontSize(8.5f); r.ConstantItem(90).AlignRight().Text(PdfHelpers.FormatearMonto(sueldoMostrar)).FontSize(9.5f).FontColor(TextDark); });
+                    devCol.Item().Row(r => { r.RelativeItem().Text(_config.EtiquetaSueldoBase).FontSize(8.5f); r.ConstantItem(90).AlignRight().Text(PdfHelpers.FormatearMonto(sueldoMostrar)).FontSize(9.5f).FontColor(TextDark); });
                     devCol.Item().PaddingTop(3).Row(r => { r.RelativeItem().Text("EXTRAS").FontSize(8.5f); r.ConstantItem(90).AlignRight().Text(PdfHelpers.FormatearMonto(_detalle.HorasExtras)).FontSize(9.5f).FontColor(TextDark); });
                     devCol.Item().PaddingTop(3).Row(r => { r.RelativeItem().Text("COMISIONES").FontSize(8.5f); r.ConstantItem(90).AlignRight().Text(PdfHelpers.FormatearMonto(_detalle.Incentivo)).FontSize(9.5f).FontColor(TextDark); });
                     devCol.Item().PaddingTop(3).Row(r => { r.RelativeItem().Text("OTROS").FontSize(8.5f); r.ConstantItem(90).AlignRight().Text(PdfHelpers.FormatearMonto(_detalle.Reembolso)).FontSize(9.5f).FontColor(TextDark); });
@@ -274,7 +276,7 @@ namespace backend.Services.Pdf
 
             col.Item().PaddingTop(3).AlignCenter().Column(c =>
             {
-                c.Item().AlignCenter().Text("Pago de nómina correspondiente a").FontSize(8f).FontColor(Colors.Grey.Darken2);
+                c.Item().AlignCenter().Text(_config.PrefijoPiePagina).FontSize(8f).FontColor(Colors.Grey.Darken2);
                 c.Item().AlignCenter().Text(_conceptoPeriodo.ToLower()).Bold().FontSize(8.5f).FontColor(AccentGreen);
             });
         }

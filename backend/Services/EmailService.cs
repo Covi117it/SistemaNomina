@@ -34,24 +34,22 @@ namespace backend.Services
                     return await EnviarViaBrevoApiAsync(task, conceptoPeriodo, settings);
                 }
 
-                var senderDisplayName = string.IsNullOrWhiteSpace(settings.SenderName) || settings.SenderName.Contains("Institucional")
-                    ? "Enfoco Nómina"
-                    : settings.SenderName;
+                var correo = ConstruirContenidoCorreo(task, conceptoPeriodo, settings);
 
                 var message = new MimeMessage();
-                message.From.Add(new MailboxAddress(senderDisplayName, settings.SenderEmail));
+                message.From.Add(new MailboxAddress(correo.SenderName, settings.SenderEmail));
                 message.To.Add(new MailboxAddress(task.NombreEmpleado, task.EmailDestinatario));
 
-                message.Subject = $"Comprobante de pago - {conceptoPeriodo} - ENFOCO NÓMINA";
+                message.Subject = correo.Subject;
 
                 var bodyBuilder = new BodyBuilder
                 {
-                    HtmlBody = GenerarCuerpoHtmlVolante(task, conceptoPeriodo)
+                    HtmlBody = correo.HtmlBody
                 };
 
                 if (task.PdfBytes != null && task.PdfBytes.Length > 0)
                 {
-                    bodyBuilder.Attachments.Add($"Volante_Pago_{task.CodigoEmpleado}.pdf", 
+                    bodyBuilder.Attachments.Add(correo.AttachmentName,
                     task.PdfBytes, ContentType.Parse("application/pdf")
                     );
                 }
@@ -133,23 +131,19 @@ namespace backend.Services
             httpClient.DefaultRequestHeaders.Add("api-key", settings.Password.Trim());
             httpClient.DefaultRequestHeaders.Add("accept", "application/json");
 
-            var htmlContent = GenerarCuerpoHtmlVolante(task, conceptoPeriodo);
-
-            var brevoSenderName = string.IsNullOrWhiteSpace(settings.SenderName) || settings.SenderName.Contains("Institucional")
-                ? "Enfoco Nómina"
-                : settings.SenderName;
+            var correo = ConstruirContenidoCorreo(task, conceptoPeriodo, settings);
 
             var payload = new
             {
-                sender = new { name = brevoSenderName, email = settings.SenderEmail },
+                sender = new { name = correo.SenderName, email = settings.SenderEmail },
                 to = new[] { new { email = task.EmailDestinatario, name = task.NombreEmpleado } },
-                subject = $"Comprobante de pago - {conceptoPeriodo} - ENFOCO NÓMINA",
-                htmlContent = htmlContent,
+                subject = correo.Subject,
+                htmlContent = correo.HtmlBody,
                 attachment = task.PdfBytes != null && task.PdfBytes.Length > 0 ? new[]
                 {
                     new
                     {
-                        name = $"Volante_Pago_{task.CodigoEmpleado}.pdf",
+                        name = correo.AttachmentName,
                         content = Convert.ToBase64String(task.PdfBytes)
                     }
                 } : null
@@ -176,6 +170,19 @@ namespace backend.Services
                 Exitoso = false,
                 MensajeError = $"Brevo API Error: {response.StatusCode} - {errContent}"
             };
+        }
+
+        private static (string SenderName, string Subject, string AttachmentName, string HtmlBody) ConstruirContenidoCorreo(
+            EmailTaskDto task, string conceptoPeriodo, SmtpSettings settings)
+        {
+            var senderName = string.IsNullOrWhiteSpace(settings.SenderName) || settings.SenderName.Contains("Institucional")
+                ? "Enfoco Nómina"
+                : settings.SenderName;
+            var subject = $"Comprobante de pago - {conceptoPeriodo} - ENFOCO NÓMINA";
+            var attachmentName = $"Volante_Pago_{task.CodigoEmpleado}.pdf";
+            var htmlBody = GenerarCuerpoHtmlVolante(task, conceptoPeriodo);
+
+            return (senderName, subject, attachmentName, htmlBody);
         }
 
         private static string GenerarCuerpoHtmlVolante(EmailTaskDto task, string conceptoPeriodo)

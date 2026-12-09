@@ -1,17 +1,22 @@
 import React from 'react';
 import { NominaItem } from '../../types/nomina';
 import { AlertTriangle, ShieldCheck, FileText } from 'lucide-react';
+import { isUnregisteredEmployee } from '../../utils/nominaHelpers';
 
 interface StagingTableRowsProps {
   items: NominaItem[];
   onUpdateItem: (index: number, field: keyof NominaItem, value: any) => void;
   onSelectPdfItem: (item: NominaItem) => void;
+  simplifiedAmountMode?: boolean;
+  amountLabel?: string;
 }
 
 export const StagingTableRows: React.FC<StagingTableRowsProps> = ({
   items,
   onUpdateItem,
   onSelectPdfItem,
+  simplifiedAmountMode = false,
+  amountLabel = 'Neto a Pagar',
 }) => {
   return (
     <div className="overflow-x-auto">
@@ -23,16 +28,20 @@ export const StagingTableRows: React.FC<StagingTableRowsProps> = ({
             <th className="py-3 px-3">Empleado</th>
             <th className="py-3 px-3">Puesto</th>
             <th className="py-3 px-3">Correo Destinatario</th>
-            <th className="py-3 px-3 text-right">Sueldo Base</th>
-            <th className="py-3 px-3 text-right">Total Devengado</th>
-            <th className="py-3 px-3 text-right">Total Deducciones</th>
-            <th className="py-3 px-3 text-right">Neto a Pagar</th>
+            {!simplifiedAmountMode && (
+              <>
+                <th className="py-3 px-3 text-right">Sueldo Base</th>
+                <th className="py-3 px-3 text-right">Total Devengado</th>
+                <th className="py-3 px-3 text-right">Total Deducciones</th>
+              </>
+            )}
+            <th className="py-3 px-3 text-right">{amountLabel}</th>
             <th className="py-3 px-3 text-center">Volante</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100 bg-white">
             {(items || []).map((item: NominaItem, idx: number) => {
-            const esInexistente = !item.empleadoExiste || item.eStatusEmpleado === 'NO_EXISTE' || item.nombreEmpleado?.includes('NO REGISTRADO');
+            const esInexistente = isUnregisteredEmployee(item);
             return (
               <tr
                 key={idx}
@@ -81,42 +90,52 @@ export const StagingTableRows: React.FC<StagingTableRowsProps> = ({
                 />
               </td>
 
-              <td className="py-1.5 px-2 text-right">
-                <input
-                  type="number"
-                  step="0.01"
-                  value={item.sueldoBase}
-                  onChange={(e) => onUpdateItem(idx, 'sueldoBase', parseFloat(e.target.value) || 0)}
-                  className="w-28 bg-slate-50 hover:bg-slate-100/80 border border-slate-200 rounded-xl px-2.5 py-1 text-slate-800 font-mono text-xs font-semibold text-right focus:bg-white focus:border-emerald-500 focus:outline-none transition-all"
-                />
-              </td>
+              {!simplifiedAmountMode && (
+                <>
+                  <td className="py-1.5 px-2 text-right">
+                    <input
+                      type="number"
+                      step="0.01"
+                      value={item.sueldoBase}
+                      onChange={(e) => onUpdateItem(idx, 'sueldoBase', parseFloat(e.target.value) || 0)}
+                      className="w-28 bg-slate-50 hover:bg-slate-100/80 border border-slate-200 rounded-xl px-2.5 py-1 text-slate-800 font-mono text-xs font-semibold text-right focus:bg-white focus:border-emerald-500 focus:outline-none transition-all"
+                    />
+                  </td>
+
+                  <td className="py-1.5 px-2 text-right">
+                    <input
+                      type="number"
+                      step="0.01"
+                      value={item.totalDevengado}
+                      onChange={(e) => onUpdateItem(idx, 'totalDevengado', parseFloat(e.target.value) || 0)}
+                      className="w-28 bg-slate-50 hover:bg-slate-100/80 border border-slate-200 rounded-xl px-2.5 py-1 text-slate-900 font-mono text-xs font-bold text-right focus:bg-white focus:border-emerald-500 focus:outline-none transition-all"
+                    />
+                  </td>
+
+                  <td className="py-1.5 px-2 text-right">
+                    <input
+                      type="number"
+                      step="0.01"
+                      value={item.totalDeducciones}
+                      onChange={(e) => onUpdateItem(idx, 'totalDeducciones', parseFloat(e.target.value) || 0)}
+                      className="w-28 bg-slate-50 hover:bg-slate-100/80 border border-slate-200 rounded-xl px-2.5 py-1 text-slate-800 font-mono text-xs font-semibold text-right focus:bg-white focus:border-emerald-500 focus:outline-none transition-all"
+                    />
+                  </td>
+                </>
+              )}
 
               <td className="py-1.5 px-2 text-right">
                 <input
                   type="number"
                   step="0.01"
-                  value={item.totalDevengado}
-                  onChange={(e) => onUpdateItem(idx, 'totalDevengado', parseFloat(e.target.value) || 0)}
-                  className="w-28 bg-slate-50 hover:bg-slate-100/80 border border-slate-200 rounded-xl px-2.5 py-1 text-slate-900 font-mono text-xs font-bold text-right focus:bg-white focus:border-emerald-500 focus:outline-none transition-all"
-                />
-              </td>
-
-              <td className="py-1.5 px-2 text-right">
-                <input
-                  type="number"
-                  step="0.01"
-                  value={item.totalDeducciones}
-                  onChange={(e) => onUpdateItem(idx, 'totalDeducciones', parseFloat(e.target.value) || 0)}
-                  className="w-28 bg-slate-50 hover:bg-slate-100/80 border border-slate-200 rounded-xl px-2.5 py-1 text-slate-800 font-mono text-xs font-semibold text-right focus:bg-white focus:border-emerald-500 focus:outline-none transition-all"
-                />
-              </td>
-
-              <td className="py-1.5 px-2 text-right">
-                <input
-                  type="number"
-                  step="0.01"
-                  value={item.netoAPagar}
-                  onChange={(e) => onUpdateItem(idx, 'netoAPagar', parseFloat(e.target.value) || 0)}
+                  value={simplifiedAmountMode ? item.sueldoBase : item.netoAPagar}
+                  onChange={(e) =>
+                    onUpdateItem(
+                      idx,
+                      simplifiedAmountMode ? 'sueldoBase' : 'netoAPagar',
+                      parseFloat(e.target.value) || 0
+                    )
+                  }
                   className="w-28 bg-slate-50 hover:bg-slate-100/80 border border-slate-200 rounded-xl px-2.5 py-1 text-emerald-700 font-mono text-xs font-bold text-right focus:bg-white focus:border-emerald-500 focus:outline-none transition-all"
                 />
               </td>

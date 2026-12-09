@@ -2,6 +2,7 @@ import { useState } from 'react';
 import Swal from 'sweetalert2';
 import { PreviewNominaResponse, NominaItem } from '../types/nomina';
 import { payrollApi } from '../service/api/payrollApi';
+import { isUnregisteredEmployee } from '../utils/nominaHelpers';
 
 export const usePayrollStaging = (onSuccessCallback?: () => void) => {
   const [previewNominaData, setPreviewNominaData] = useState<PreviewNominaResponse | null>(null);
@@ -81,9 +82,7 @@ export const usePayrollStaging = (onSuccessCallback?: () => void) => {
   const handleConfirmSavePayroll = async (quincena?: string, mes?: number): Promise<boolean> => {
     if (!previewNominaData || !previewNominaData.items || previewNominaData.items.length === 0) return false;
 
-    const noRegistrados = previewNominaData.items.filter(
-      (i) => !i.empleadoExiste || i.eStatusEmpleado === 'NO_EXISTE' || i.nombreEmpleado?.includes('NO REGISTRADO')
-    );
+    const noRegistrados = previewNominaData.items.filter(isUnregisteredEmployee);
 
     if (noRegistrados.length > 0) {
       const codigosLista = noRegistrados.map((i) => i.codigoEmpleado).join(', ');

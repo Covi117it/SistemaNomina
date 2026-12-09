@@ -6,6 +6,7 @@ import { StagingToolbar } from './StagingToolbar';
 import { StagingTableRows } from './StagingTableRows';
 import { Pagination } from '../common/Pagination';
 import { formatCurrency } from '../../utils/formatters';
+import { isUnregisteredEmployee } from '../../utils/nominaHelpers';
 
 const PDFPaystubModal = lazy(() =>
   import('./PDFPaystubModal').then((m) => ({ default: m.PDFPaystubModal }))
@@ -60,10 +61,7 @@ export const PayrollStagingTable: React.FC<PayrollStagingTableProps> = ({
     setCurrentPage(1);
   }, [previewData?.items?.length]);
 
-  const isUnregistered = (item: NominaItem) =>
-    !item.empleadoExiste ||
-    item.eStatusEmpleado === 'NO_EXISTE' ||
-    (item.nombreEmpleado && item.nombreEmpleado.includes('NO REGISTRADO'));
+  const isUnregistered = isUnregisteredEmployee;
 
   const sortedItems = React.useMemo(() => {
     const list = [...(previewData?.items || [])];
