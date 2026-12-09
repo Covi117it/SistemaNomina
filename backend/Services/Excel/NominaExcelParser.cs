@@ -55,21 +55,29 @@ namespace backend.Services.Excel
                             colMap.ContainsKey("INCENTIVO") || colMap.ContainsKey("CODIGO") || colMap.ContainsKey("CODIGO EMPLEADO") ||
                             colMap.ContainsKey("NETO") || colMap.ContainsKey("NETO A PAGAR") ||
                             colMap.ContainsKey("MONTO") || colMap.ContainsKey("MONTO REGALIA") ||
-                            colMap.ContainsKey("REGALIA") || colMap.ContainsKey("REGALIA PASCUAL"))
+                            colMap.ContainsKey("REGALIA") || colMap.ContainsKey("REGALIA PASCUAL") ||
+                            colMap.ContainsKey("REGALIA NAVIDENA") || colMap.ContainsKey("DOBLE SUELDO") ||
+                            colMap.ContainsKey("SALARIO 13") || colMap.ContainsKey("VALOR") ||
+                            colMap.ContainsKey("IMPORTE") || colMap.ContainsKey("PAGO") ||
+                            colMap.ContainsKey("MONTO A PAGAR") || colMap.ContainsKey("TOTAL A PAGAR"))
                         {
                             mapaCreado = true;
                         }
 
-                        if (!mapaCreado && filasEscaneadas >= 10)
+                        if (!mapaCreado && filasEscaneadas >= 15)
                         {
-                            // Si tras 10 filas no detectó cabeceras compuestas, activa el mapa con lo que tenga
+                            // Si tras 15 filas no detectó cabeceras compuestas, activa el mapa con lo que tenga
                             mapaCreado = true;
                         }
 
                         if (mapaCreado && !esRegaliaPascual)
                         {
-                            bool tieneColumnaRegalia = colMap.ContainsKey("MONTO REGALIA") || colMap.ContainsKey("REGALIA") || colMap.ContainsKey("REGALIA PASCUAL");
-                            bool soloCodigoYMonto = colMap.ContainsKey("MONTO") &&
+                            bool tieneColumnaRegalia = colMap.ContainsKey("MONTO REGALIA") || colMap.ContainsKey("REGALIA") ||
+                                colMap.ContainsKey("REGALIA PASCUAL") || colMap.ContainsKey("REGALIA NAVIDENA") ||
+                                colMap.ContainsKey("DOBLE SUELDO") || colMap.ContainsKey("SALARIO 13");
+                            bool soloCodigoYMonto = (colMap.ContainsKey("MONTO") || colMap.ContainsKey("VALOR") ||
+                                colMap.ContainsKey("IMPORTE") || colMap.ContainsKey("PAGO") ||
+                                colMap.ContainsKey("MONTO A PAGAR") || colMap.ContainsKey("TOTAL A PAGAR")) &&
                                 !colMap.ContainsKey("SFS") && !colMap.ContainsKey("AFP") && !colMap.ContainsKey("ISR") &&
                                 !colMap.ContainsKey("SUELDO BASE") && !colMap.ContainsKey("TOTAL DEDUCCIONES");
 
@@ -99,7 +107,8 @@ namespace backend.Services.Excel
                         "SUELDO QUINCENAL", "SALARIO QUINCENAL", "SUELDO BRUTO", "SALARIO BRUTO",
                         "SUELDO PERIODO", "SALARIO PERIODO", "MONTO PERIODO", "PERIODO",
                         "SUELDO", "SALARIO", "DEVENGADO BASE", "MONTO BASE", "BASE",
-                        "MONTO", "MONTO REGALIA", "REGALIA", "REGALIA PASCUAL");
+                        "MONTO", "MONTO REGALIA", "REGALIA", "REGALIA PASCUAL", "REGALIA NAVIDENA",
+                        "DOBLE SUELDO", "SALARIO 13", "VALOR", "IMPORTE", "PAGO", "MONTO A PAGAR", "TOTAL A PAGAR");
 
                     decimal totalDevengadoParsed = ExcelHelper.ObtenerValorDecimal(reader, colMap,
                         "TOTAL DEVENGADO", "TOTAL_DEVENGADO", "DEVENGADO", "DEVENGADOS",
