@@ -5,6 +5,8 @@ import { NominaItem } from '../types/nomina';
 import { ExtendedNominaItem } from '../components/payroll/DistributionTable';
 import { ENDPOINTS } from '../config/api';
 import { payrollApi } from '../service/api/payrollApi';
+import { isUnregisteredEmployee, mapDetalleToNominaItem } from '../utils/nominaHelpers';
+import { isRegaliaPascual } from '../utils/periodHelper';
 
 export const useDistributionPdf = (items: NominaItem[] = [], conceptoPeriodo: string = '') => {
   const [sending, setSending] = useState(false);
@@ -29,31 +31,13 @@ export const useDistributionPdf = (items: NominaItem[] = [], conceptoPeriodo: st
   const cargarDetallesPeriodo = (periodo: any) => {
     setPeriodoNombre(periodo.concepto || conceptoPeriodo);
     if (periodo.detalles) {
-      const mappedItems = periodo.detalles
+      const mappedItems: ExtendedNominaItem[] = periodo.detalles
         .map((det: any) => ({
-          codigoEmpleado: det.codigoEmpleado,
-          nombreEmpleado: det.nombreEmpleadoSnapshot,
+          ...mapDetalleToNominaItem(det, periodo.quincena),
           puestoEmpleado: det.puestoEmpleado || '',
-          sueldoBase: det.sueldoPeriodo,
-          quincena: periodo.quincena,
-          incentivo: det.incentivo || 0,
-          reembolso: det.reembolso || 0,
-          horasExtras: det.horasExtras || 0,
-          prestamo: det.prestamo || 0,
-          cuotaCumpleanos: det.cuotaCumpleanos || 0,
-          seguroVehiculo: det.seguroVehiculo || 0,
-          seguroMedico: det.seguroMedico || 0,
-          sfs: det.sfs || 0,
-          afp: det.afp || 0,
-          isr: det.isr || 0,
-          totalDevengado: det.totalDevengado,
-          totalDeducciones: det.totalDeducciones,
-          netoAPagar: det.netoPagado,
-          emailDestinatario: det.emailDestinatario,
-          empleadoExiste: true,
           excluido: false,
         }))
-        .sort((a: any, b: any) =>
+        .sort((a: ExtendedNominaItem, b: ExtendedNominaItem) =>
           (a.codigoEmpleado || '').localeCompare(b.codigoEmpleado || '', undefined, { numeric: true, sensitivity: 'base' })
         );
       setLocalItems(mappedItems);
@@ -132,13 +116,12 @@ export const useDistributionPdf = (items: NominaItem[] = [], conceptoPeriodo: st
 
   const validEmailsCount = activeItems.filter((i) => i.emailDestinatario && i.emailDestinatario.includes('@')).length;
   const totalMonto = activeItems.reduce((acc, i) => acc + (i.netoAPagar || 0), 0);
+  const esRegalia = isRegaliaPascual(safeItems[0]?.quincena, periodoNombre || conceptoPeriodo);
 
   const handleSendEmails = async () => {
     if (activeItems.length === 0) return;
 
-    const noRegistrados = activeItems.filter(
-      (i) => !i.empleadoExiste || i.eStatusEmpleado === 'NO_EXISTE' || i.nombreEmpleado?.includes('NO REGISTRADO')
-    );
+    const noRegistrados = activeItems.filter(isUnregisteredEmployee);
 
     if (noRegistrados.length > 0) {
       const codigosLista = noRegistrados.map((i) => i.codigoEmpleado).join(', ');
@@ -213,6 +196,7 @@ export const useDistributionPdf = (items: NominaItem[] = [], conceptoPeriodo: st
     filteredItems,
     validEmailsCount,
     totalMonto,
+    esRegalia,
     handleUpdateEmail,
     handleToggleExclude,
     handleSendEmails,

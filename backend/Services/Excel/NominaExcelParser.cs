@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using ExcelDataReader;
+using backend.Common;
 using backend.DTOs;
 
 namespace backend.Services.Excel
@@ -18,6 +19,7 @@ namespace backend.Services.Excel
             {
                 var colMap = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
                 bool mapaCreado = false;
+                bool esRegaliaPascual = TipoPagoNomina.EsConceptoRegalia(reader.Name);
                 int filasEscaneadas = 0;
 
                 while (reader.Read())
@@ -31,6 +33,11 @@ namespace backend.Services.Excel
                             var header = reader.GetValue(i)?.ToString()?.Trim();
                             if (!string.IsNullOrEmpty(header))
                             {
+                                if (TipoPagoNomina.EsConceptoRegalia(header))
+                                {
+                                    esRegaliaPascual = true;
+                                }
+
                                 string key = ExcelHelper.NormalizarNombreColumna(header);
                                 if (!colMap.ContainsKey(key))
                                 {
@@ -46,7 +53,9 @@ namespace backend.Services.Excel
                             colMap.ContainsKey("AFP") || colMap.ContainsKey("PENSION") || colMap.ContainsKey("ISR") ||
                             colMap.ContainsKey("TOTAL DEDUCCIONES") || colMap.ContainsKey("DEDUCCIONES") || colMap.ContainsKey("DESCUENTOS") ||
                             colMap.ContainsKey("INCENTIVO") || colMap.ContainsKey("CODIGO") || colMap.ContainsKey("CODIGO EMPLEADO") ||
-                            colMap.ContainsKey("NETO") || colMap.ContainsKey("NETO A PAGAR"))
+                            colMap.ContainsKey("NETO") || colMap.ContainsKey("NETO A PAGAR") ||
+                            colMap.ContainsKey("MONTO") || colMap.ContainsKey("MONTO REGALIA") ||
+                            colMap.ContainsKey("REGALIA") || colMap.ContainsKey("REGALIA PASCUAL"))
                         {
                             mapaCreado = true;
                         }
@@ -55,6 +64,19 @@ namespace backend.Services.Excel
                         {
                             // Si tras 10 filas no detectó cabeceras compuestas, activa el mapa con lo que tenga
                             mapaCreado = true;
+                        }
+
+                        if (mapaCreado && !esRegaliaPascual)
+                        {
+                            bool tieneColumnaRegalia = colMap.ContainsKey("MONTO REGALIA") || colMap.ContainsKey("REGALIA") || colMap.ContainsKey("REGALIA PASCUAL");
+                            bool soloCodigoYMonto = colMap.ContainsKey("MONTO") &&
+                                !colMap.ContainsKey("SFS") && !colMap.ContainsKey("AFP") && !colMap.ContainsKey("ISR") &&
+                                !colMap.ContainsKey("SUELDO BASE") && !colMap.ContainsKey("TOTAL DEDUCCIONES");
+
+                            if (tieneColumnaRegalia || soloCodigoYMonto)
+                            {
+                                esRegaliaPascual = true;
+                            }
                         }
                         continue;
                     }
@@ -76,7 +98,8 @@ namespace backend.Services.Excel
                         "SUELDO BASE", "SUELDO_BASE", "SALARIO BASE", "SALARIO_BASE",
                         "SUELDO QUINCENAL", "SALARIO QUINCENAL", "SUELDO BRUTO", "SALARIO BRUTO",
                         "SUELDO PERIODO", "SALARIO PERIODO", "MONTO PERIODO", "PERIODO",
-                        "SUELDO", "SALARIO", "DEVENGADO BASE", "MONTO BASE", "BASE");
+                        "SUELDO", "SALARIO", "DEVENGADO BASE", "MONTO BASE", "BASE",
+                        "MONTO", "MONTO REGALIA", "REGALIA", "REGALIA PASCUAL");
 
                     decimal totalDevengadoParsed = ExcelHelper.ObtenerValorDecimal(reader, colMap,
                         "TOTAL DEVENGADO", "TOTAL_DEVENGADO", "DEVENGADO", "DEVENGADOS",
@@ -134,12 +157,25 @@ namespace backend.Services.Excel
                         netoParsed = Math.Max(0m, totalDevengadoParsed - totalDeduccionesFinal);
                     }
 
+                    string quincenaParsed = esRegaliaPascual
+                        ? TipoPagoNomina.RegaliaPascual
+                        : ExcelHelper.ObtenerValorString(reader, colMap, "QUINCENA", "QUINCENA A", "PERIODO QUINCENA") ?? string.Empty;
+
+                    if (esRegaliaPascual)
+                    {
+                        totalDevengadoParsed = sueldoBaseParsed;
+                        totalDeduccionesFinal = 0m;
+                        netoParsed = sueldoBaseParsed;
+                        sfs = afp = isr = prestamo = cuotaCumpleanos = seguroVehiculo = seguroMedico = 0m;
+                        incentivo = reembolso = horasExtras = 0m;
+                    }
+
                     var item = new NominaItemDto
                     {
                         CodigoEmpleado = codigo.Trim(),
                         SueldoBase = sueldoBaseParsed,
                         TotalDevengado = totalDevengadoParsed,
-                        Quincena = ExcelHelper.ObtenerValorString(reader, colMap, "QUINCENA", "QUINCENA A", "PERIODO QUINCENA") ?? string.Empty,
+                        Quincena = quincenaParsed,
 
                         // Devengados
                         Incentivo = incentivo,

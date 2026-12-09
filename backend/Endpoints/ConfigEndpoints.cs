@@ -108,7 +108,8 @@ namespace backend.Endpoints
                     {
                         new { label = "Todas las Quincenas", value = "TODAS" },
                         new { label = "1ra Quincena (1Q)", value = "1Q" },
-                        new { label = "2da Quincena (2Q)", value = "2Q" }
+                        new { label = "2da Quincena (2Q)", value = "2Q" },
+                        new { label = "Regalía Pascual (RP)", value = "RP" }
                     }
                 });
             })

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Eye } from 'lucide-react';
 import { formatCurrency } from '../../utils/formatters';
 import { Pagination } from '../common/Pagination';
+import { PeriodTypeBadge } from './PeriodTypeBadge';
 
 interface PayrollHistorySummaryTableProps {
   records: any[];
@@ -53,7 +54,12 @@ export const PayrollHistorySummaryTable: React.FC<PayrollHistorySummaryTableProp
               onDoubleClick={() => onSelectPeriod(periodo)}
               className="hover:bg-slate-50 cursor-pointer transition-colors"
             >
-              <td className="p-3 font-mono font-bold text-emerald-600">#{periodo.id} - {periodo.quincena}</td>
+              <td className="p-3 font-mono font-bold text-emerald-600">
+                <div className="flex items-center gap-2">
+                  <span>#{periodo.id}</span>
+                  <PeriodTypeBadge quincena={periodo.quincena} />
+                </div>
+              </td>
               <td className="p-3 font-bold text-slate-900">{periodo.concepto}</td>
               <td className="p-3 font-mono text-slate-500">{new Date(periodo.fechaProcesado).toLocaleDateString('es-DO')}</td>
               <td className="p-3 text-right font-mono">{formatCurrency(periodo.montoTotalDevengado)}</td>

@@ -4,6 +4,7 @@ using System.Linq;
 using System.Net.Http;
 using System.Net.Http.Json;
 using System.Threading.Tasks;
+using backend.Common;
 using backend.DTOs;
 using MailKit.Security;
 using MimeKit;
@@ -175,24 +176,33 @@ namespace backend.Services
         private static (string SenderName, string Subject, string AttachmentName, string HtmlBody) ConstruirContenidoCorreo(
             EmailTaskDto task, string conceptoPeriodo, SmtpSettings settings)
         {
+            bool esRegalia = TipoPagoNomina.EsConceptoRegalia(conceptoPeriodo);
             var senderName = string.IsNullOrWhiteSpace(settings.SenderName) || settings.SenderName.Contains("Institucional")
                 ? "Enfoco Nómina"
                 : settings.SenderName;
-            var subject = $"Comprobante de pago - {conceptoPeriodo} - ENFOCO NÓMINA";
-            var attachmentName = $"Volante_Pago_{task.CodigoEmpleado}.pdf";
-            var htmlBody = GenerarCuerpoHtmlVolante(task, conceptoPeriodo);
+            var subject = esRegalia
+                ? $"Comprobante de Regalía Pascual - {conceptoPeriodo} - ENFOCO NÓMINA"
+                : $"Comprobante de pago - {conceptoPeriodo} - ENFOCO NÓMINA";
+            var attachmentName = esRegalia
+                ? $"Volante_Regalia_Pascual_{task.CodigoEmpleado}.pdf"
+                : $"Volante_Pago_{task.CodigoEmpleado}.pdf";
+            var htmlBody = GenerarCuerpoHtmlVolante(task, conceptoPeriodo, esRegalia);
 
             return (senderName, subject, attachmentName, htmlBody);
         }
 
-        private static string GenerarCuerpoHtmlVolante(EmailTaskDto task, string conceptoPeriodo)
+        private static string GenerarCuerpoHtmlVolante(EmailTaskDto task, string conceptoPeriodo, bool esRegalia = false)
         {
+            string mensajePeriodo = esRegalia
+                ? $"Se ha emitido tu comprobante de pago correspondiente a tu <strong style='color: #0f172a;'>{conceptoPeriodo}</strong>."
+                : $"Se ha emitido tu volante de pago correspondiente a la <strong style='color: #0f172a;'>{conceptoPeriodo}</strong>.";
+
             return $@"
                  <div style='font-family: -apple-system, BlinkMacSystemFont, ""Segoe UI"", Roboto, Helvetica, Arial, sans-serif; color: #1e293b; max-width: 600px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 16px; padding: 32px 28px; background-color: #ffffff; line-height: 1.5;'>
                     <!-- Saludo y Período -->
                     <div style='padding-bottom: 4px;'>
                         <p style='margin: 0; font-size: 15px; color: #64748b;'>Hola, <strong style='color: #0f172a; font-weight: 700;'>{task.NombreEmpleado}</strong></p>
-                        <p style='margin: 6px 0 0 0; font-size: 14px; color: #64748b;'>Se ha emitido tu volante de pago correspondiente a la <strong style='color: #0f172a;'>{conceptoPeriodo}</strong>.</p>
+                        <p style='margin: 6px 0 0 0; font-size: 14px; color: #64748b;'>{mensajePeriodo}</p>
                     </div>
 
                     <!-- Raya verde abajo del texto -->

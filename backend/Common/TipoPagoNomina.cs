@@ -6,6 +6,16 @@ namespace backend.Common
     {
         public const string PrimeraQuincena = "1Q";
         public const string SegundaQuincena = "2Q";
+        public const string RegaliaPascual = "RP";
+
+        public static bool EsRegaliaPascual(string? quincena) =>
+            string.Equals(quincena?.Trim(), RegaliaPascual, StringComparison.OrdinalIgnoreCase);
+
+        public static bool EsConceptoRegalia(string? concepto) =>
+            !string.IsNullOrWhiteSpace(concepto) &&
+            (concepto.Contains("REGALÍA", StringComparison.OrdinalIgnoreCase) ||
+             concepto.Contains("REGALIA", StringComparison.OrdinalIgnoreCase) ||
+             concepto.Contains("NAVIDAD", StringComparison.OrdinalIgnoreCase));
 
         public static string ObtenerQuincenaActual(DateTime? fecha = null)
         {
@@ -23,6 +33,12 @@ namespace backend.Common
         public static string ConstruirConcepto(string quincena, int mes, int? anio = null)
         {
             string q = NormalizarQuincena(quincena);
+            if (EsRegaliaPascual(q))
+            {
+                int anioFinal = anio ?? DateTime.Now.Year;
+                return $"Regalía Pascual - Diciembre {anioFinal}";
+            }
+
             return anio.HasValue
                 ? $"Nómina Quincenal {q} - Mes {mes} {anio.Value}"
                 : $"Nómina Quincenal {q} - Mes {mes}";

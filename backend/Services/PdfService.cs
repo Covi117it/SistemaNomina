@@ -92,13 +92,22 @@ namespace backend.Services
                 NetoPagado = item.NetoAPagar
             };
 
-            return GenerarVolantePdf(detalle, conceptoPeriodo);
+            var config = TipoPagoNomina.EsRegaliaPascual(item.Quincena) || TipoPagoNomina.EsConceptoRegalia(conceptoPeriodo)
+                ? VolantePdfConfig.RegaliaPascual
+                : VolantePdfConfig.NominaQuincenal;
+
+            var document = new VolantePagoDocument(detalle, conceptoPeriodo, config);
+            return document.GeneratePdf();
         }
 
         [Obsolete]
         public byte[] GenerarVolantePdf(NominaDetalle detalle, string conceptoPeriodo)
         {
-            var document = new VolantePagoDocument(detalle, conceptoPeriodo);
+            var config = TipoPagoNomina.EsConceptoRegalia(conceptoPeriodo)
+                ? VolantePdfConfig.RegaliaPascual
+                : VolantePdfConfig.NominaQuincenal;
+
+            var document = new VolantePagoDocument(detalle, conceptoPeriodo, config);
             return document.GeneratePdf();
         }
     }

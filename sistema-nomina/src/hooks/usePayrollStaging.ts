@@ -3,6 +3,7 @@ import Swal from 'sweetalert2';
 import { PreviewNominaResponse, NominaItem } from '../types/nomina';
 import { payrollApi } from '../service/api/payrollApi';
 import { isUnregisteredEmployee } from '../utils/nominaHelpers';
+import { getConceptoActualSugerido, isRegaliaPascual } from '../utils/periodHelper';
 
 export const usePayrollStaging = (onSuccessCallback?: () => void) => {
   const [previewNominaData, setPreviewNominaData] = useState<PreviewNominaResponse | null>(null);
@@ -115,7 +116,9 @@ export const usePayrollStaging = (onSuccessCallback?: () => void) => {
     const hoy = new Date();
     const mesActual = mes || (hoy.getMonth() + 1);
     const quincenaActual = quincena || (hoy.getDate() <= 15 ? '1Q' : '2Q');
-    const conceptoActual = `Nómina Quincenal ${quincenaActual} - Mes ${mesActual}`;
+    const conceptoActual = isRegaliaPascual(quincenaActual)
+      ? getConceptoActualSugerido(quincenaActual, mesActual)
+      : `Nómina Quincenal ${quincenaActual} - Mes ${mesActual}`;
 
     setIsSaving(true);
     try {

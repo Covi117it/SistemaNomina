@@ -65,6 +65,7 @@ export const DistributionPdfPage: React.FC<DistributionPdfPageProps> = ({
     filteredItems,
     validEmailsCount,
     totalMonto,
+    esRegalia,
     handleUpdateEmail,
     handleToggleExclude,
     handleSendEmails,
@@ -218,6 +219,8 @@ export const DistributionPdfPage: React.FC<DistributionPdfPageProps> = ({
             onUpdateEmail={handleUpdateEmail}
             onToggleExclude={handleToggleExclude}
             onSelectPdfItem={(item) => setSelectedPdfItem(item)}
+            simplifiedAmountMode={esRegalia}
+            amountLabel={esRegalia ? 'Monto Regalía' : 'Neto a Pagar'}
           />
         </>
       )}

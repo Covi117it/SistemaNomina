@@ -58,8 +58,15 @@ namespace backend.Services.Pdf
 
                     col.Item().PaddingTop(12);
 
-                    // Tablas de devengados y deducciones
-                    ComposeMainTables(col);
+                    // Tablas de devengados y deducciones (o cuerpo simplificado para Regalía Pascual)
+                    if (_config.OcultarDeducciones)
+                    {
+                        VolanteRegaliaBodyComposer.Compose(col, _detalle, _config);
+                    }
+                    else
+                    {
+                        ComposeMainTables(col);
+                    }
 
                     col.Item().PaddingTop(10);
 

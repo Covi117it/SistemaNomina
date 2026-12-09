@@ -7,6 +7,7 @@ import { StagingTableRows } from './StagingTableRows';
 import { Pagination } from '../common/Pagination';
 import { formatCurrency } from '../../utils/formatters';
 import { isUnregisteredEmployee } from '../../utils/nominaHelpers';
+import { getConceptoActualSugerido, isRegaliaPascual } from '../../utils/periodHelper';
 
 const PDFPaystubModal = lazy(() =>
   import('./PDFPaystubModal').then((m) => ({ default: m.PDFPaystubModal }))
@@ -87,6 +88,8 @@ export const PayrollStagingTable: React.FC<PayrollStagingTableProps> = ({
     }
   };
 
+  const esRegalia = isRegaliaPascual(quincena);
+
   return (
     <div className="bg-white border border-slate-200/80 rounded-2xl shadow-xl p-6 mb-8 transition-all animate-in fade-in space-y-4">
       <StagingToolbar
@@ -97,23 +100,29 @@ export const PayrollStagingTable: React.FC<PayrollStagingTableProps> = ({
         onConfirmSave={onConfirmSave}
         isSaving={isSaving}
         canSave={(previewData?.items || []).length > 0}
+        title={esRegalia ? 'Revisión y Ajuste de Regalía Pascual' : undefined}
+        saveLabel={esRegalia ? 'Guardar Regalía Pascual en Histórico ➔' : undefined}
       />
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+      <div className={`grid grid-cols-1 sm:grid-cols-2 ${esRegalia ? 'lg:grid-cols-2' : 'lg:grid-cols-4'} gap-4 mb-6`}>
+        {!esRegalia && (
+          <>
+            <StatCard
+              label="Total Devengado"
+              value={formatCurrency(previewData.resumenTotales.totalDevengado)}
+              icon={<ArrowUpRight className="w-5 h-5" />}
+              variant="slate"
+            />
+            <StatCard
+              label="Total Deducciones"
+              value={formatCurrency(previewData.resumenTotales.totalDeducciones)}
+              icon={<ArrowDownRight className="w-5 h-5" />}
+              variant="slate"
+            />
+          </>
+        )}
         <StatCard
-          label="Total Devengado"
-          value={formatCurrency(previewData.resumenTotales.totalDevengado)}
-          icon={<ArrowUpRight className="w-5 h-5" />}
-          variant="slate"
-        />
-        <StatCard
-          label="Total Deducciones"
-          value={formatCurrency(previewData.resumenTotales.totalDeducciones)}
-          icon={<ArrowDownRight className="w-5 h-5" />}
-          variant="slate"
-        />
-        <StatCard
-          label="Total Neto a Pagar"
+          label={esRegalia ? 'Total Regalía a Pagar' : 'Total Neto a Pagar'}
           value={formatCurrency(previewData.resumenTotales.totalNeto)}
           icon={<DollarSign className="w-5 h-5" />}
           variant="emerald"
@@ -140,6 +149,8 @@ export const PayrollStagingTable: React.FC<PayrollStagingTableProps> = ({
           items={paginatedItems}
           onUpdateItem={handleUpdatePaginatedItem}
           onSelectPdfItem={setSelectedPdfItem}
+          simplifiedAmountMode={esRegalia}
+          amountLabel={esRegalia ? 'Monto Regalía' : 'Neto a Pagar'}
         />
 
         <Pagination
@@ -158,6 +169,7 @@ export const PayrollStagingTable: React.FC<PayrollStagingTableProps> = ({
           <PDFPaystubModal
             isOpen={!!selectedPdfItem}
             item={selectedPdfItem}
+            conceptoPeriodo={esRegalia ? getConceptoActualSugerido(quincena, parseInt(mes)) : undefined}
             onClose={() => setSelectedPdfItem(null)}
           />
         </Suspense>
