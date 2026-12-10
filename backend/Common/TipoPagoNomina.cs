@@ -15,7 +15,12 @@ namespace backend.Common
             !string.IsNullOrWhiteSpace(concepto) &&
             (concepto.Contains("REGALÍA", StringComparison.OrdinalIgnoreCase) ||
              concepto.Contains("REGALIA", StringComparison.OrdinalIgnoreCase) ||
-             concepto.Contains("NAVIDAD", StringComparison.OrdinalIgnoreCase));
+             concepto.Contains("NAVIDAD", StringComparison.OrdinalIgnoreCase) ||
+             concepto.Contains("NAVIDEÑ", StringComparison.OrdinalIgnoreCase) ||
+             concepto.Contains("NAVIDEN", StringComparison.OrdinalIgnoreCase) ||
+             concepto.Contains("DOBLE SUELDO", StringComparison.OrdinalIgnoreCase) ||
+             concepto.Contains("SALARIO 13", StringComparison.OrdinalIgnoreCase) ||
+             concepto.Contains("DECIMOTERCER", StringComparison.OrdinalIgnoreCase));
 
         public static string ObtenerQuincenaActual(DateTime? fecha = null)
         {

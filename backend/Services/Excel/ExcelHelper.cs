@@ -96,6 +96,22 @@ namespace backend.Services.Excel
 
                     strVal = strVal.Replace("RD$", "").Replace("$", "").Replace(" ", "").Trim();
 
+                    // Soportar formato numérico europeo/hispano (ej. "25.000,00" o "25000,50")
+                    int lastComma = strVal.LastIndexOf(',');
+                    int lastDot = strVal.LastIndexOf('.');
+                    if (lastComma > -1 && lastDot > -1 && lastComma > lastDot)
+                    {
+                        strVal = strVal.Replace(".", "").Replace(",", ".");
+                    }
+                    else if (lastComma > -1 && lastDot == -1)
+                    {
+                        int digitsAfterComma = strVal.Length - lastComma - 1;
+                        if (digitsAfterComma == 1 || digitsAfterComma == 2)
+                        {
+                            strVal = strVal.Replace(",", ".");
+                        }
+                    }
+
                     if (decimal.TryParse(strVal, NumberStyles.Any, CultureInfo.InvariantCulture, out decimal parsed))
                     {
                         return parsed;

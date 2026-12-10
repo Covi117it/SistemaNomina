@@ -8,7 +8,16 @@ export const isRegaliaPascual = (quincena?: string | null, concepto?: string | n
   if (quincena && quincena.trim().toUpperCase() === 'RP') return true;
   if (!concepto) return false;
   const norm = concepto.toUpperCase();
-  return norm.includes('REGALÍA') || norm.includes('REGALIA') || norm.includes('NAVIDAD');
+  return (
+    norm.includes('REGALÍA') ||
+    norm.includes('REGALIA') ||
+    norm.includes('NAVIDAD') ||
+    norm.includes('NAVIDEÑ') ||
+    norm.includes('NAVIDEN') ||
+    norm.includes('DOBLE SUELDO') ||
+    norm.includes('SALARIO 13') ||
+    norm.includes('DECIMOTERCER')
+  );
 };
 
 export const getConceptoActualSugerido = (quincena?: string, mes?: number): string => {
