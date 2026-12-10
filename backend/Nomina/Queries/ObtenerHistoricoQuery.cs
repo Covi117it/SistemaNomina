@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Threading.Tasks;
+using backend.Common;
 using backend.Data;
 using Microsoft.EntityFrameworkCore;
 
@@ -39,7 +40,11 @@ namespace backend.Application.Features.Nomina.Queries
                 dbQuery = dbQuery.Where(p => p.Mes == query.Mes.Value);
             }
 
-            if (!string.IsNullOrWhiteSpace(query.Quincena) && query.Quincena != "TODAS")
+            if (string.IsNullOrWhiteSpace(query.Quincena) || query.Quincena == "TODAS")
+            {
+                dbQuery = dbQuery.Where(p => p.Quincena != TipoPagoNomina.RegaliaPascual);
+            }
+            else
             {
                 dbQuery = dbQuery.Where(p => p.Quincena == query.Quincena);
             }

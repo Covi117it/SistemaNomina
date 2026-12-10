@@ -6,7 +6,7 @@ import { FormSelect } from '../common/FormSelect';
 import { SearchInput } from '../common/SearchInput';
 import { PayrollHistorySummaryTable } from './PayrollHistorySummaryTable';
 import { PayrollHistorySearchResultsTable } from './PayrollHistorySearchResultsTable';
-import { Calendar, Filter, Layers, RefreshCw } from 'lucide-react';
+import { Calendar, Filter, Gift, Layers, RefreshCw } from 'lucide-react';
 import { ENDPOINTS } from '../../config/api';
 
 const PDFPaystubModal = lazy(() =>
@@ -24,6 +24,7 @@ export const PayrollHistoryTab: React.FC<PayrollHistoryTabProps> = ({ isActive }
   const [selectedYear, setSelectedYear] = useState<string>(new Date().getFullYear().toString());
   const [selectedMonth, setSelectedMonth] = useState<string>('TODOS');
   const [selectedQuincena, setSelectedQuincena] = useState<string>('TODAS');
+  const [onlyRegalias, setOnlyRegalias] = useState<boolean>(false);
 
   const [periodosOptions, setPeriodosOptions] = useState<{ anios: any[]; meses: any[]; quincenas: any[] }>({
     anios: [],
@@ -47,7 +48,7 @@ export const PayrollHistoryTab: React.FC<PayrollHistoryTabProps> = ({ isActive }
         params: {
           anio: selectedYear,
           mes: selectedMonth === 'TODOS' ? null : selectedMonth,
-          quincena: selectedQuincena === 'TODAS' ? null : selectedQuincena,
+          quincena: onlyRegalias ? 'RP' : selectedQuincena === 'TODAS' ? null : selectedQuincena,
           search: historySearchTerm && historySearchTerm.trim() !== '' ? historySearchTerm : null,
         },
       });
@@ -63,7 +64,7 @@ export const PayrollHistoryTab: React.FC<PayrollHistoryTabProps> = ({ isActive }
     if (isActive) {
       fetchHistoryRecords();
     }
-  }, [isActive, selectedYear, selectedMonth, selectedQuincena, historySearchTerm]);
+  }, [isActive, selectedYear, selectedMonth, selectedQuincena, onlyRegalias, historySearchTerm]);
 
   const isSearching = Boolean(historySearchTerm && historySearchTerm.trim() !== '');
 
@@ -110,7 +111,11 @@ export const PayrollHistoryTab: React.FC<PayrollHistoryTabProps> = ({ isActive }
               <SearchInput
                 value={historySearchTerm}
                 onChange={setHistorySearchTerm}
-                placeholder="Buscar por código (ej: 001), nombre o correo a través de todas las quincenas..."
+                placeholder={
+                  onlyRegalias
+                    ? 'Buscar por código (ej: 001), nombre o correo en las regalías pascuales...'
+                    : 'Buscar por código (ej: 001), nombre o correo a través de todas las quincenas...'
+                }
               />
             </div>
 
@@ -131,11 +136,28 @@ export const PayrollHistoryTab: React.FC<PayrollHistoryTabProps> = ({ isActive }
                 />
 
                 <FormSelect
-                  options={periodosOptions.quincenas}
+                  options={periodosOptions.quincenas.filter((q) => q.value !== 'RP')}
                   value={selectedQuincena}
-                  onChange={setSelectedQuincena}
+                  onChange={(value) => {
+                    setOnlyRegalias(false);
+                    setSelectedQuincena(value);
+                  }}
                   icon={<Layers className="w-3.5 h-3.5 text-slate-400" />}
                 />
+
+                <button
+                  type="button"
+                  onClick={() => setOnlyRegalias((prev) => !prev)}
+                  aria-pressed={onlyRegalias}
+                  className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold border shadow-sm cursor-pointer focus:outline-none transition-all ${
+                    onlyRegalias
+                      ? 'bg-emerald-50 border-emerald-500 text-emerald-700'
+                      : 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-800'
+                  }`}
+                >
+                  <Gift className={`w-3.5 h-3.5 ${onlyRegalias ? 'text-emerald-600' : 'text-slate-400'}`} />
+                  Solo Regalías
+                </button>
               </div>
 
               <button
@@ -159,6 +181,9 @@ export const PayrollHistoryTab: React.FC<PayrollHistoryTabProps> = ({ isActive }
               <PayrollHistorySummaryTable
                 records={historyRecords}
                 onSelectPeriod={setSelectedPeriod}
+                emptyMessage={
+                  onlyRegalias ? 'No hay regalías pascuales guardadas para este período' : undefined
+                }
               />
             )}
           </div>

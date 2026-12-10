@@ -7,11 +7,13 @@ import { PeriodTypeBadge } from './PeriodTypeBadge';
 interface PayrollHistorySummaryTableProps {
   records: any[];
   onSelectPeriod: (period: any) => void;
+  emptyMessage?: string;
 }
 
 export const PayrollHistorySummaryTable: React.FC<PayrollHistorySummaryTableProps> = ({
   records,
   onSelectPeriod,
+  emptyMessage = 'No hay nóminas quincenales guardadas aún',
 }) => {
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -19,17 +21,18 @@ export const PayrollHistorySummaryTable: React.FC<PayrollHistorySummaryTableProp
   if (records.length === 0) {
     return (
       <div className="text-center py-10">
-        <p className="text-sm font-bold text-slate-700">No hay nóminas quincenales guardadas aún</p>
+        <p className="text-sm font-bold text-slate-700">{emptyMessage}</p>
       </div>
     );
   }
 
   const totalItems = records.length;
   const totalPages = Math.ceil(totalItems / pageSize) || 1;
+  const safePage = Math.min(currentPage, totalPages);
 
   const paginatedRecords = records.slice(
-    (currentPage - 1) * pageSize,
-    currentPage * pageSize
+    (safePage - 1) * pageSize,
+    safePage * pageSize
   );
 
   return (
@@ -85,7 +88,7 @@ export const PayrollHistorySummaryTable: React.FC<PayrollHistorySummaryTableProp
       </table>
 
       <Pagination
-        currentPage={currentPage}
+        currentPage={safePage}
         totalPages={totalPages}
         totalItems={totalItems}
         pageSize={pageSize}
