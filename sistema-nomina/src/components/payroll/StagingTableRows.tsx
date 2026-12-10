@@ -2,6 +2,7 @@ import React from 'react';
 import { NominaItem } from '../../types/nomina';
 import { AlertTriangle, ShieldCheck, FileText } from 'lucide-react';
 import { isUnregisteredEmployee } from '../../utils/nominaHelpers';
+import { NumericCellInput } from './NumericCellInput';
 
 interface StagingTableRowsProps {
   items: NominaItem[];
@@ -93,50 +94,46 @@ export const StagingTableRows: React.FC<StagingTableRowsProps> = ({
               {!simplifiedAmountMode && (
                 <>
                   <td className="py-1.5 px-2 text-right">
-                    <input
-                      type="number"
-                      step="0.01"
+                    <NumericCellInput
+                      ariaLabel="Sueldo Base"
                       value={item.sueldoBase}
-                      onChange={(e) => onUpdateItem(idx, 'sueldoBase', parseFloat(e.target.value) || 0)}
-                      className="w-28 bg-slate-50 hover:bg-slate-100/80 border border-slate-200 rounded-xl px-2.5 py-1 text-slate-800 font-mono text-xs font-semibold text-right focus:bg-white focus:border-emerald-500 focus:outline-none transition-all"
+                      onCommit={(val) => onUpdateItem(idx, 'sueldoBase', val)}
+                      className="text-slate-800 font-semibold"
                     />
                   </td>
 
                   <td className="py-1.5 px-2 text-right">
-                    <input
-                      type="number"
-                      step="0.01"
+                    <NumericCellInput
+                      ariaLabel="Total Devengado"
                       value={item.totalDevengado}
-                      onChange={(e) => onUpdateItem(idx, 'totalDevengado', parseFloat(e.target.value) || 0)}
-                      className="w-28 bg-slate-50 hover:bg-slate-100/80 border border-slate-200 rounded-xl px-2.5 py-1 text-slate-900 font-mono text-xs font-bold text-right focus:bg-white focus:border-emerald-500 focus:outline-none transition-all"
+                      onCommit={(val) => onUpdateItem(idx, 'totalDevengado', val)}
+                      className="text-slate-900 font-bold"
                     />
                   </td>
 
                   <td className="py-1.5 px-2 text-right">
-                    <input
-                      type="number"
-                      step="0.01"
+                    <NumericCellInput
+                      ariaLabel="Total Deducciones"
                       value={item.totalDeducciones}
-                      onChange={(e) => onUpdateItem(idx, 'totalDeducciones', parseFloat(e.target.value) || 0)}
-                      className="w-28 bg-slate-50 hover:bg-slate-100/80 border border-slate-200 rounded-xl px-2.5 py-1 text-slate-800 font-mono text-xs font-semibold text-right focus:bg-white focus:border-emerald-500 focus:outline-none transition-all"
+                      onCommit={(val) => onUpdateItem(idx, 'totalDeducciones', val)}
+                      className="text-slate-800 font-semibold"
                     />
                   </td>
                 </>
               )}
 
               <td className="py-1.5 px-2 text-right">
-                <input
-                  type="number"
-                  step="0.01"
+                <NumericCellInput
+                  ariaLabel={amountLabel}
                   value={simplifiedAmountMode ? item.sueldoBase : item.netoAPagar}
-                  onChange={(e) =>
-                    onUpdateItem(
-                      idx,
-                      simplifiedAmountMode ? 'sueldoBase' : 'netoAPagar',
-                      parseFloat(e.target.value) || 0
-                    )
+                  onCommit={(val) =>
+                    onUpdateItem(idx, simplifiedAmountMode ? 'sueldoBase' : 'netoAPagar', val)
                   }
-                  className="w-28 bg-slate-50 hover:bg-slate-100/80 border border-slate-200 rounded-xl px-2.5 py-1 text-emerald-700 font-mono text-xs font-bold text-right focus:bg-white focus:border-emerald-500 focus:outline-none transition-all"
+                  className={`${
+                    (simplifiedAmountMode ? item.sueldoBase : item.netoAPagar) < 0
+                      ? 'text-rose-600'
+                      : 'text-emerald-700'
+                  } font-bold`}
                 />
               </td>
 

@@ -125,7 +125,7 @@ export const PayrollStagingTable: React.FC<PayrollStagingTableProps> = ({
           label={esRegalia ? 'Total Regalía a Pagar' : 'Total Neto a Pagar'}
           value={formatCurrency(previewData.resumenTotales.totalNeto)}
           icon={<DollarSign className="w-5 h-5" />}
-          variant="emerald"
+          variant={previewData.resumenTotales.totalNeto < 0 ? 'rose' : 'emerald'}
         />
         <StatCard
           label="Códigos no Registrados"

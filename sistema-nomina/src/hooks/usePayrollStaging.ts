@@ -41,27 +41,33 @@ export const usePayrollStaging = (onSuccessCallback?: () => void) => {
   const handleUpdatePayrollItem = (index: number, field: keyof NominaItem, value: any) => {
     if (!previewNominaData) return;
 
+    const round2 = (n: number) => Math.round(n * 100) / 100;
     const updatedItems = [...previewNominaData.items];
     const curItem = { ...updatedItems[index], [field]: value };
 
-    // Sincronización automática bidireccional entre sueldoBase y totalDevengado
+    const devengadoExtras = (curItem.incentivo || 0) + (curItem.reembolso || 0) + (curItem.horasExtras || 0);
+    const deduccionesActuales = curItem.totalDeducciones || 0;
+
     if (field === 'sueldoBase') {
       const nuevoSueldo = typeof value === 'number' ? value : parseFloat(value) || 0;
-      const devengadoExtras = (curItem.incentivo || 0) + (curItem.reembolso || 0) + (curItem.horasExtras || 0);
-      curItem.totalDevengado = nuevoSueldo + devengadoExtras;
+      curItem.sueldoBase = round2(nuevoSueldo);
+      curItem.totalDevengado = round2(nuevoSueldo + devengadoExtras);
+      curItem.netoAPagar = round2(curItem.totalDevengado - deduccionesActuales);
     } else if (field === 'totalDevengado') {
       const nuevoDevengado = typeof value === 'number' ? value : parseFloat(value) || 0;
-      const devengadoExtras = (curItem.incentivo || 0) + (curItem.reembolso || 0) + (curItem.horasExtras || 0);
-      curItem.sueldoBase = Math.max(0, nuevoDevengado - devengadoExtras);
+      curItem.totalDevengado = round2(nuevoDevengado);
+      curItem.sueldoBase = round2(Math.max(0, nuevoDevengado - devengadoExtras));
+      curItem.netoAPagar = round2(curItem.totalDevengado - deduccionesActuales);
+    } else if (field === 'totalDeducciones') {
+      const nuevasDeducciones = typeof value === 'number' ? value : parseFloat(value) || 0;
+      curItem.totalDeducciones = round2(nuevasDeducciones);
+      curItem.netoAPagar = round2((curItem.totalDevengado || 0) - curItem.totalDeducciones);
+    } else if (field === 'netoAPagar') {
+      const nuevoNeto = typeof value === 'number' ? value : parseFloat(value) || 0;
+      curItem.netoAPagar = round2(nuevoNeto);
+      curItem.totalDevengado = round2(nuevoNeto + deduccionesActuales);
+      curItem.sueldoBase = round2(Math.max(0, curItem.totalDevengado - devengadoExtras));
     }
-
-    const devengado = (curItem.sueldoBase || 0) + (curItem.incentivo || 0) + (curItem.reembolso || 0) + (curItem.horasExtras || 0);
-    const deducciones = (curItem.prestamo || 0) + (curItem.cuotaCumpleanos || 0) + (curItem.seguroVehiculo || 0) + (curItem.seguroMedico || 0) + (curItem.sfs || 0) + (curItem.afp || 0) + (curItem.isr || 0);
-    const neto = devengado - deducciones;
-
-    curItem.totalDevengado = Math.round(devengado * 100) / 100;
-    curItem.totalDeducciones = Math.round(deducciones * 100) / 100;
-    curItem.netoAPagar = Math.round(neto * 100) / 100;
 
     updatedItems[index] = curItem;
 
@@ -72,9 +78,9 @@ export const usePayrollStaging = (onSuccessCallback?: () => void) => {
     setPreviewNominaData({
       ...previewNominaData,
       resumenTotales: {
-        totalDevengado: Math.round(totDev * 100) / 100,
-        totalDeducciones: Math.round(totDed * 100) / 100,
-        totalNeto: Math.round(totNet * 100) / 100,
+        totalDevengado: round2(totDev),
+        totalDeducciones: round2(totDed),
+        totalNeto: round2(totNet),
       },
       items: updatedItems,
     });
