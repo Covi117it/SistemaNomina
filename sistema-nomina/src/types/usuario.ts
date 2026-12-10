@@ -38,6 +38,6 @@ export interface ActualizarUsuarioRequest {
   email: string;
   password?: string;
   rol: string;
-  permisosJson: string;
+  permisosJson?: string;
   activo: boolean;
 }

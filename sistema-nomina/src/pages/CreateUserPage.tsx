@@ -20,7 +20,6 @@ import { ActionsDropdown } from '../components/common/ActionsDropdown';
 import { authApi } from '../service/api/authApi';
 import { Usuario, CrearUsuarioRequest, ActualizarUsuarioRequest } from '../types/usuario';
 import { FormSelect } from '../components/common/FormSelect';
-import { getPermissionsForRole } from '../constants/permissions';
 
 interface CreateUserPageProps {
   initialData?: Usuario | null;
@@ -144,9 +143,6 @@ export const CreateUserPage: React.FC<CreateUserPageProps> = ({
           email: email.trim().toLowerCase(),
           password: password.trim() ? password : undefined,
           rol: rol,
-          permisosJson: rol === initialData.rol
-            ? initialData.permisosJson
-            : JSON.stringify(getPermissionsForRole(rol)),
           activo: activo,
         };
 
@@ -165,7 +161,6 @@ export const CreateUserPage: React.FC<CreateUserPageProps> = ({
           email: email.trim().toLowerCase(),
           password: password,
           rol: rol,
-          permisosJson: JSON.stringify(getPermissionsForRole(rol)),
         };
 
         await authApi.createUsuario(payload);

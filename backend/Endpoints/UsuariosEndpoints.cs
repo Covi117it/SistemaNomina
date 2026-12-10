@@ -70,6 +70,15 @@ namespace backend.Endpoints
                     statusCode: StatusCodes.Status403Forbidden);
                 }
 
+                if (!Permissions.TrySanitizePermisosJson(dto.PermisosJson, dto.Rol, currentUser, out var permisosSanitizados,
+                out var permError, out var permForbidden
+                ))
+                {
+                    return permForbidden
+                        ? Results.Json(new { message = permError }, statusCode: StatusCodes.Status403Forbidden)
+                        : Results.BadRequest(new { message = permError });
+                }
+
                 var emailNormalizado = dto.Email.Trim().ToLower();
 
                 bool yaExiste = await db.Usuarios.AnyAsync(u => u.Email.ToLower() == emailNormalizado);
@@ -83,7 +92,7 @@ namespace backend.Endpoints
                     Email = emailNormalizado,   
                     PasswordHash = BCrypt.Net.BCrypt.HashPassword(dto.Password, workFactor: 12),
                     Rol = dto.Rol,
-                    PermisosJson = string.IsNullOrWhiteSpace(dto.PermisosJson) ? "[]" : dto.PermisosJson,
+                    PermisosJson = permisosSanitizados,
                     Activo = true,
                     FechaCreacion = DateTime.UtcNow,
                     FechaActualizacion = DateTime.UtcNow
@@ -129,6 +138,13 @@ namespace backend.Endpoints
                     return Results.Json(new { message = "Solo un Administrador puede gestionar usuarios con rol Admin." }, statusCode: StatusCodes.Status403Forbidden);
                 }
 
+                if (!Permissions.TrySanitizePermisosJson(dto.PermisosJson, dto.Rol, currentUser, out var permisosSanitizados, out var permError, out var permForbidden))
+                {
+                    return permForbidden
+                        ? Results.Json(new { message = permError }, statusCode: StatusCodes.Status403Forbidden)
+                        : Results.BadRequest(new { message = permError });
+                }
+
                 var emailNormalizado = dto.Email.Trim().ToLower();
 
                 bool emailDuplicado = await db.Usuarios
@@ -140,7 +156,7 @@ namespace backend.Endpoints
                 usuario.NombreCompleto = dto.NombreCompleto.Trim();
                 usuario.Email = emailNormalizado;
                 usuario.Rol = dto.Rol;
-                usuario.PermisosJson = string.IsNullOrWhiteSpace(dto.PermisosJson) ? "[]" : dto.PermisosJson;
+                usuario.PermisosJson = permisosSanitizados;
                 usuario.Activo = dto.Activo;
                 usuario.FechaActualizacion = DateTime.UtcNow;
                 if (!string.IsNullOrWhiteSpace(dto.Password))

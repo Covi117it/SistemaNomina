@@ -20,6 +20,19 @@ namespace backend.Common
         public const string VolantesSend = "volantes:send";
         public const string EventosManage = "eventos:manage";
 
+        public static readonly HashSet<string> ValidPermissions = new(StringComparer.OrdinalIgnoreCase)
+        {
+            UsuariosManage,
+            EmpleadosRead,
+            EmpleadosCreate,
+            EmpleadosEdit,
+            EmpleadosDelete,
+            NominaRead,
+            NominaProcess,
+            VolantesSend,
+            EventosManage
+        };
+
         public static readonly Dictionary<string, string[]> DefaultRolePermissions = new(StringComparer.OrdinalIgnoreCase)
         {
           ["Admin"] = new[] { All },
@@ -62,11 +75,87 @@ namespace backend.Common
 
         public static string[] ObtenerPermisosPorRol(string? rol)
         {
-            if (string.IsNullOrWhiteSpace(rol)) return new[] {EmpleadosRead};
+            if (string.IsNullOrWhiteSpace(rol)) return Array.Empty<string>();
 
             return DefaultRolePermissions.TryGetValue(rol.Trim(), out var permisos)
-            ? permisos
-            : new[] {EmpleadosRead}; 
+                ? permisos
+                : Array.Empty<string>();
+        }
+
+        public static bool TrySanitizePermisosJson(
+            string? permisosJson,
+            string rol,
+            Usuario? actor,
+            out string sanitizedJson,
+            out string? error,
+            out bool isForbidden)
+        {
+            sanitizedJson = "[]";
+            error = null;
+            isForbidden = false;
+
+            if (string.Equals(rol, "Admin", StringComparison.OrdinalIgnoreCase))
+            {
+                sanitizedJson = JsonSerializer.Serialize(new[] { All });
+                return true;
+            }
+
+            if (string.IsNullOrWhiteSpace(permisosJson) || permisosJson.Trim() == "[]")
+            {
+                sanitizedJson = JsonSerializer.Serialize(ObtenerPermisosPorRol(rol));
+                return true;
+            }
+
+            List<string>? requested;
+            try
+            {
+                requested = JsonSerializer.Deserialize<List<string>>(permisosJson);
+            }
+            catch (JsonException)
+            {
+                error = "El formato de permisosJson es inválido.";
+                return false;
+            }
+
+            if (requested == null)
+            {
+                sanitizedJson = JsonSerializer.Serialize(ObtenerPermisosPorRol(rol));
+                return true;
+            }
+
+            bool actorEsAdmin = string.Equals(actor?.Rol, "Admin", StringComparison.OrdinalIgnoreCase);
+            var limpios = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (var raw in requested)
+            {
+                var perm = raw?.Trim();
+                if (string.IsNullOrWhiteSpace(perm)) continue;
+
+                if (string.Equals(perm, All, StringComparison.OrdinalIgnoreCase))
+                {
+                    error = "No se permite asignar el permiso global '*' a roles distintos de Admin.";
+                    isForbidden = true;
+                    return false;
+                }
+
+                if (!ValidPermissions.Contains(perm))
+                {
+                    error = $"El permiso '{perm}' no es válido.";
+                    return false;
+                }
+
+                if (!actorEsAdmin && !TienePermiso(actor, perm))
+                {
+                    error = $"No tienes permiso para otorgar '{perm}'.";
+                    isForbidden = true;
+                    return false;
+                }
+
+                limpios.Add(perm);
+            }
+
+            sanitizedJson = JsonSerializer.Serialize(limpios.ToArray());
+            return true;
         }
 
         public static bool TienePermiso(Usuario? usuario, string permisoRequerido)
