@@ -9,6 +9,7 @@ import { Pagination } from '../common/Pagination';
 import { useAuthorization } from '../../hooks/useAuthorization';
 import { formatCurrency } from '../../utils/formatters';
 import { getSueldoYDevengado, mapDetalleToNominaItem } from '../../utils/nominaHelpers';
+import { downloadAuthenticatedFile } from '../../utils/fileDownload';
 
 interface PayrollHistoryDetailProps {
   period: any;
@@ -24,8 +25,23 @@ export const PayrollHistoryDetail: React.FC<PayrollHistoryDetailProps> = ({
   const [detailSearchTerm, setDetailSearchTerm] = useState<string>('');
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [pageSize, setPageSize] = useState<number>(10);
+  const [exporting, setExporting] = useState(false);
   const { sendingId, sentIds, sendSingleEmail } = usePaystubEmailDispatcher();
     const { canSendPaystubs } = useAuthorization();
+
+  const handleExportExcel = async () => {
+    setExporting(true);
+    try {
+      await downloadAuthenticatedFile(
+        `${ENDPOINTS.NOMINA}/exportar-excel/${period.id}`,
+        `Nomina_${period.id}.xlsx`
+      );
+    } catch {
+      alert('Error al exportar la nómina a Excel.');
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const handleSendSingleEmail = async (det: any) => {
     const itemToDispatch = mapDetalleToNominaItem(det, period.quincena || '1Q');
@@ -64,15 +80,16 @@ export const PayrollHistoryDetail: React.FC<PayrollHistoryDetailProps> = ({
             <ArrowLeft className="w-4 h-4 text-slate-600" />
             Volver al Histórico
           </button>
-          <a
-            href={`${ENDPOINTS.NOMINA}/exportar-excel/${period.id}`}
-            download
-            className="px-3.5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl transition-all flex items-center gap-2 cursor-pointer shadow-xs no-underline shrink-0"
+          <button
+            type="button"
+            onClick={handleExportExcel}
+            disabled={exporting}
+            className="px-3.5 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-bold rounded-xl transition-all flex items-center gap-2 cursor-pointer shadow-xs shrink-0"
             title="Exportar esta nómina a Excel (.xlsx)"
           >
             <FileSpreadsheet className="w-4 h-4 text-white" />
-            Exportar Excel
-          </a>
+            {exporting ? 'Exportando...' : 'Exportar Excel'}
+          </button>
           <div>
             <h2 className="text-xl font-extrabold text-slate-900 mt-1">
               {period.concepto}

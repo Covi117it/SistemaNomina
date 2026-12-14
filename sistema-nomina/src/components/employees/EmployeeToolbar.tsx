@@ -1,8 +1,9 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { RefreshCw, FileSpreadsheet } from 'lucide-react';
 import { SearchInput } from '../common/SearchInput';
 import { PillFilterGroup, PillOption } from '../common/PillFilterGroup';
 import { ENDPOINTS } from '../../config/api';
+import { downloadAuthenticatedFile } from '../../utils/fileDownload';
 
 interface EmployeeToolbarProps {
   searchTerm: string;
@@ -27,6 +28,22 @@ export const EmployeeToolbar: React.FC<EmployeeToolbarProps> = ({
   activos,
   inactivos,
 }) => {
+  const [exporting, setExporting] = useState(false);
+
+  const handleExportExcel = async () => {
+    setExporting(true);
+    try {
+      await downloadAuthenticatedFile(
+        `${ENDPOINTS.EMPLEADOS}/exportar-excel`,
+        'Catalogo_Empleados.xlsx'
+      );
+    } catch {
+      alert('Error al exportar el catálogo de empleados a Excel.');
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const filterOptions: PillOption<'TODOS' | 'ACTIVO' | 'INACTIVO'>[] = [
     { key: 'TODOS', label: 'Todos', count: total },
     { key: 'ACTIVO', label: 'Activos', count: activos },
@@ -45,15 +62,16 @@ export const EmployeeToolbar: React.FC<EmployeeToolbarProps> = ({
           />
         </div>
         <div className="flex items-center gap-2 shrink-0">
-          <a
-            href={`${ENDPOINTS.EMPLEADOS}/exportar-excel`}
-            download
-            className="px-3.5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl transition-all flex items-center gap-2 cursor-pointer shadow-xs no-underline shrink-0"
+          <button
+            type="button"
+            onClick={handleExportExcel}
+            disabled={exporting}
+            className="px-3.5 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-bold rounded-xl transition-all flex items-center gap-2 cursor-pointer shadow-xs shrink-0"
             title="Exportar catálogo completo de empleados a Excel (.xlsx)"
           >
             <FileSpreadsheet className="w-4 h-4 text-white" />
-            Exportar Excel
-          </a>
+            {exporting ? 'Exportando...' : 'Exportar Excel'}
+          </button>
           <button
             onClick={onRefresh}
             className="p-2.5 bg-[#10b981] hover:bg-[#059669] text-white rounded-full transition-all cursor-pointer shadow-xs focus:outline-none shrink-0"
