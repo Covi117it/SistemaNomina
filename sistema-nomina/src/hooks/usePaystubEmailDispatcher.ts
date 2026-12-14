@@ -45,10 +45,12 @@ export const usePaystubEmailDispatcher = () => {
         items,
         conceptoPeriodo,
       });
-      items.forEach((item) => {
-        if (item.codigoEmpleado) {
-          setSentIds((prev) => new Set(prev).add(item.codigoEmpleado));
-        }
+      setSentIds((prev) => {
+        const next = new Set(prev);
+        items.forEach((item) => {
+          if (item.codigoEmpleado) next.add(item.codigoEmpleado);
+        });
+        return next;
       });
       return true;
     } catch (err) {

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import axios from 'axios';
 import Swal from 'sweetalert2';
 import { NominaItem } from '../types/nomina';
@@ -92,31 +92,46 @@ export const useDistributionPdf = (items: NominaItem[] = [], conceptoPeriodo: st
     );
   };
 
-  const safeItems = localItems || [];
-  const activeItems = safeItems.filter((i) => !i.excluido);
+  const safeItems = useMemo(() => localItems || [], [localItems]);
+
+  const activeItems = useMemo(
+    () => safeItems.filter((i) => !i.excluido),
+    [safeItems]
+  );
+
   const excludedItemsCount = safeItems.length - activeItems.length;
 
-  const filteredItems = safeItems.filter((i) => {
-    if (distributionFilter === 'INCLUIDOS' && i.excluido) return false;
-    if (distributionFilter === 'EXCLUIDOS' && !i.excluido) return false;
-
-    if (!searchTerm.trim()) return true;
+  const filteredItems = useMemo(() => {
     const term = searchTerm.toLowerCase().trim();
-    const codigo = (i.codigoEmpleado || '').toLowerCase();
-    const nombre = (i.nombreEmpleado || '').toLowerCase();
-    const puesto = (i.puestoEmpleado || '').toLowerCase();
-    const email = (i.emailDestinatario || '').toLowerCase();
+    return safeItems.filter((i) => {
+      if (distributionFilter === 'INCLUIDOS' && i.excluido) return false;
+      if (distributionFilter === 'EXCLUIDOS' && !i.excluido) return false;
 
-    return (
-      codigo.includes(term) ||
-      nombre.includes(term) ||
-      puesto.includes(term) ||
-      email.includes(term)
-    );
-  });
+      if (!term) return true;
+      const codigo = (i.codigoEmpleado || '').toLowerCase();
+      const nombre = (i.nombreEmpleado || '').toLowerCase();
+      const puesto = (i.puestoEmpleado || '').toLowerCase();
+      const email = (i.emailDestinatario || '').toLowerCase();
 
-  const validEmailsCount = activeItems.filter((i) => i.emailDestinatario && i.emailDestinatario.includes('@')).length;
-  const totalMonto = activeItems.reduce((acc, i) => acc + (i.netoAPagar || 0), 0);
+      return (
+        codigo.includes(term) ||
+        nombre.includes(term) ||
+        puesto.includes(term) ||
+        email.includes(term)
+      );
+    });
+  }, [safeItems, distributionFilter, searchTerm]);
+
+  const { validEmailsCount, totalMonto } = useMemo(() => {
+    let validEmails = 0;
+    let total = 0;
+    for (const i of activeItems) {
+      if (i.emailDestinatario && i.emailDestinatario.includes('@')) validEmails++;
+      total += i.netoAPagar || 0;
+    }
+    return { validEmailsCount: validEmails, totalMonto: total };
+  }, [activeItems]);
+
   const esRegalia = isRegaliaPascual(safeItems[0]?.quincena, periodoNombre || conceptoPeriodo);
 
   const handleSendEmails = async () => {

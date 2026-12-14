@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { ArrowLeft, Search, CheckCircle2, FileSpreadsheet } from 'lucide-react';
 import { PdfPaystubButton } from './PdfPaystubButton';
 import { SendPaystubButton } from './SendPaystubButton';
@@ -48,25 +48,27 @@ export const PayrollHistoryDetail: React.FC<PayrollHistoryDetailProps> = ({
     await sendSingleEmail(det.id, itemToDispatch, period.concepto);
   };
 
-  const filteredDetalles = (period.detalles || [])
-    .filter((det: any) => {
-      if (!detailSearchTerm) return true;
-      const term = detailSearchTerm.toLowerCase();
-      return (
-        det.codigoEmpleado?.toLowerCase().includes(term) ||
-        det.nombreEmpleadoSnapshot?.toLowerCase().includes(term) ||
-        det.emailDestinatario?.toLowerCase().includes(term)
+  const filteredDetalles = useMemo(() => {
+    const term = detailSearchTerm.toLowerCase();
+    return (period.detalles || [])
+      .filter((det: any) => {
+        if (!term) return true;
+        return (
+          det.codigoEmpleado?.toLowerCase().includes(term) ||
+          det.nombreEmpleadoSnapshot?.toLowerCase().includes(term) ||
+          det.emailDestinatario?.toLowerCase().includes(term)
+        );
+      })
+      .sort((a: any, b: any) =>
+        (a.codigoEmpleado || '').localeCompare(b.codigoEmpleado || '', undefined, { numeric: true, sensitivity: 'base' })
       );
-    })
-    .sort((a: any, b: any) =>
-      (a.codigoEmpleado || '').localeCompare(b.codigoEmpleado || '', undefined, { numeric: true, sensitivity: 'base' })
-    );
+  }, [period.detalles, detailSearchTerm]);
 
-  const totalItems = filteredDetalles?.length || 0;
+  const totalItems = filteredDetalles.length;
   const totalPages = Math.ceil(totalItems / pageSize) || 1;
-  const paginatedDetalles = filteredDetalles?.slice(
-    (currentPage - 1) * pageSize,
-    currentPage * pageSize
+  const paginatedDetalles = useMemo(
+    () => filteredDetalles.slice((currentPage - 1) * pageSize, currentPage * pageSize),
+    [filteredDetalles, currentPage, pageSize]
   );
 
   return (

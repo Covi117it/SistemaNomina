@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { 
   ArrowLeft, 
   Calendar as CalendarIcon, 
@@ -47,22 +47,30 @@ export const MonthAgendaPage: React.FC<MonthAgendaPageProps> = ({
   const { canManageEvents, canProcessPayroll, canSendPaystubs } = useAuthorization();
 
   // Ordenar todos los eventos del mes cronológicamente por día y por hora
-  const sortedMonthEvents = [...events].sort((a, b) => {
-    if (a.dayNumber !== b.dayNumber) {
-      return a.dayNumber - b.dayNumber;
-    }
-    const timeA = a.startTime || '00:00';
-    const timeB = b.startTime || '00:00';
-    return timeA.localeCompare(timeB);
-  });
+  const sortedMonthEvents = useMemo(
+    () =>
+      [...events].sort((a, b) => {
+        if (a.dayNumber !== b.dayNumber) {
+          return a.dayNumber - b.dayNumber;
+        }
+        const timeA = a.startTime || '00:00';
+        const timeB = b.startTime || '00:00';
+        return timeA.localeCompare(timeB);
+      }),
+    [events]
+  );
 
   // Agrupar eventos por día
-  const groupedEventsByDay = sortedMonthEvents.reduce((acc, evt) => {
-    const dayKey = evt.dayNumber;
-    if (!acc[dayKey]) acc[dayKey] = [];
-    acc[dayKey].push(evt);
-    return acc;
-  }, {} as Record<number, CalendarEventItem[]>);
+  const groupedEventsByDay = useMemo(
+    () =>
+      sortedMonthEvents.reduce((acc, evt) => {
+        const dayKey = evt.dayNumber;
+        if (!acc[dayKey]) acc[dayKey] = [];
+        acc[dayKey].push(evt);
+        return acc;
+      }, {} as Record<number, CalendarEventItem[]>),
+    [sortedMonthEvents]
+  );
 
   return (
     <div className="space-y-6 select-none max-w-[1400px] mx-auto pb-12">
