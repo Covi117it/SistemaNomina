@@ -119,7 +119,7 @@ namespace backend.Endpoints
                 ));
             });
 
-            userGroup.MapPut("/{id:int}", async (int id, ActualizarUsuarioDto dto, AppDbContext db, HttpContext httpContext) =>
+            userGroup.MapPut("/{id:int}", async (int id, ActualizarUsuarioDto dto, AppDbContext db, IAuthService authService, HttpContext httpContext) =>
             {
                 if (string.IsNullOrWhiteSpace(dto.Rol) || !Permissions.DefaultRolePermissions.ContainsKey(dto.Rol))
                 {
@@ -153,6 +153,11 @@ namespace backend.Endpoints
                 {
                     return Results.BadRequest(new { message = "El correo ya está en uso por otro usuario." });
                 }
+                bool requiereRevocarSesiones = !dto.Activo
+                    || !string.Equals(usuario.Rol, dto.Rol, StringComparison.OrdinalIgnoreCase)
+                    || !string.Equals(usuario.PermisosJson, permisosSanitizados, StringComparison.Ordinal)
+                    || !string.IsNullOrWhiteSpace(dto.Password);
+
                 usuario.NombreCompleto = dto.NombreCompleto.Trim();
                 usuario.Email = emailNormalizado;
                 usuario.Rol = dto.Rol;
@@ -164,6 +169,11 @@ namespace backend.Endpoints
                     usuario.PasswordHash = BCrypt.Net.BCrypt.HashPassword(dto.Password, workFactor: 12);
                 }
                 await db.SaveChangesAsync();
+
+                if (requiereRevocarSesiones)
+                {
+                    await authService.RevocarSesionesUsuarioAsync(usuario.Id);
+                }
 
                 var ipClientePut = httpContext.Connection.RemoteIpAddress?.ToString() ?? "127.0.0.1";
                 if (currentUser != null)
@@ -184,12 +194,26 @@ namespace backend.Endpoints
                 ));
             });
 
-            userGroup.MapDelete("/{id:int}", async (int id, AppDbContext db, HttpContext httpContext) =>
+            userGroup.MapDelete("/{id:int}", async (int id, AppDbContext db, IAuthService authService, HttpContext httpContext) =>
             {
+                var currentUser = httpContext.Items["CurrentUser"] as Usuario;
+                if (currentUser != null && currentUser.Id == id)
+                {
+                    return Results.BadRequest(new { message = "No puedes eliminar tu propia cuenta." });
+                }
+
                 var usuario = await db.Usuarios.FindAsync(id);
                 if (usuario == null) return Results.NotFound(new { message = "Usuario no encontrado." });
-                if (usuario.Rol == "Admin")
+
+                if (string.Equals(usuario.Rol, "Admin", StringComparison.OrdinalIgnoreCase))
                 {
+                    if (!string.Equals(currentUser?.Rol, "Admin", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return Results.Json(
+                            new { message = "Solo un Administrador puede eliminar cuentas con rol Admin." },
+                            statusCode: StatusCodes.Status403Forbidden);
+                    }
+
                     int totalAdmins = await db.Usuarios.CountAsync(u => u.Rol == "Admin" && u.Activo);
                     if (totalAdmins <= 1)
                     {
@@ -197,13 +221,13 @@ namespace backend.Endpoints
                     }
                 }
 
-                var currentUser = httpContext.Items["CurrentUser"] as Usuario;
                 var ipClienteDel = httpContext.Connection.RemoteIpAddress?.ToString() ?? "127.0.0.1";
                 if (currentUser != null)
                 {
                     await AuditoriaHelper.RegistrarAsync(db, currentUser.Id, "AUTH", "warn", $"Eliminó al usuario #{id} - {usuario.NombreCompleto}", $"Correo: {usuario.Email}", ipClienteDel);
                 }
 
+                await authService.RevocarSesionesUsuarioAsync(usuario.Id);
                 db.Usuarios.Remove(usuario);
                 await db.SaveChangesAsync();
                 return Results.Ok(new { message = "Usuario eliminado exitosamente." });

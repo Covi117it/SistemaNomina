@@ -179,6 +179,7 @@ namespace backend.Services
             }
 
             var sesion = await _db.SesionesUsuarios
+                .AsNoTracking()
                 .Include(s => s.Usuario)
                 .FirstOrDefaultAsync(s => s.Token == tokenHash && s.Activa);
 
@@ -201,19 +202,30 @@ namespace backend.Services
 
             string tokenHash = HashToken(token);
             _cache.Remove($"{CacheKeyPrefix}{tokenHash}");
-            if (sesionExistente != null)
+
+            await _db.SesionesUsuarios
+                .Where(x => x.Token == tokenHash && x.Activa)
+                .ExecuteUpdateAsync(s => s.SetProperty(x => x.Activa, false));
+        }
+
+        public async Task RevocarSesionesUsuarioAsync(int usuarioId)
+        {
+            var tokenHashesActivos = await _db.SesionesUsuarios
+                .AsNoTracking()
+                .Where(s => s.UsuarioId == usuarioId && s.Activa)
+                .Select(s => s.Token)
+                .ToListAsync();
+
+            foreach (var tokenHash in tokenHashesActivos)
             {
-                sesionExistente.Activa = false;
-                await _db.SaveChangesAsync();
+                _cache.Remove($"{CacheKeyPrefix}{tokenHash}");
             }
-            else
+
+            if (tokenHashesActivos.Count > 0)
             {
-                var s = await _db.SesionesUsuarios.FirstOrDefaultAsync(x => x.Token == tokenHash);
-                if (s != null)
-                {
-                    s.Activa = false;
-                    await _db.SaveChangesAsync();
-                }
+                await _db.SesionesUsuarios
+                    .Where(s => s.UsuarioId == usuarioId && s.Activa)
+                    .ExecuteUpdateAsync(s => s.SetProperty(x => x.Activa, false));
             }
         }
     }

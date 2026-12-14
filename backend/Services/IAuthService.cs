@@ -13,5 +13,6 @@ namespace backend.Services
         Task CerrarSesionAsync(string token);
         Task<SesionUsuario?> ObtenerSesionActivaAsync(string token);
         Task InvalidarSesionAsync(string token, SesionUsuario? sesionExistente = null);
+        Task RevocarSesionesUsuarioAsync(int usuarioId);
     }
 }
