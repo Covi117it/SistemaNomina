@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
 import { API_URL } from '../config/api';
 
@@ -12,8 +12,6 @@ export function useBackendHealth() {
   const [statusMessage, setStatusMessage] = useState('Conectando con el servidor y la base de datos...');
   const [isTimeout, setIsTimeout] = useState(false);
   const [retryCycle, setRetryCycle] = useState(0);
-
-  const isInFlightRef = useRef(false);
 
   const checkBackend = useCallback(async (signal: AbortSignal): Promise<boolean> => {
     try {
@@ -49,6 +47,7 @@ export function useBackendHealth() {
     if (isBackendReady) return;
 
     let cancelled = false;
+    let isInFlight = false;
     let attempts = 0;
     let timeoutId: ReturnType<typeof setTimeout> | null = null;
     const controller = new AbortController();
@@ -67,19 +66,19 @@ export function useBackendHealth() {
     };
 
     const runPoll = async () => {
-      if (cancelled || isInFlightRef.current) return;
+      if (cancelled || isInFlight) return;
 
       // Pausar polling si la ventana/pestaña está oculta
       if (document.visibilityState === 'hidden') return;
 
-      isInFlightRef.current = true;
+      isInFlight = true;
       attempts++;
 
       let ready = false;
       try {
         ready = await checkBackend(controller.signal);
       } finally {
-        isInFlightRef.current = false;
+        isInFlight = false;
       }
 
       if (cancelled || ready) return;

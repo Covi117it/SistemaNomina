@@ -16,7 +16,6 @@ export default defineConfig(async () => ({
     rollupOptions: {
       output: {
         manualChunks: {
-          'vendor-react': ['react', 'react-dom'],
           'vendor-ui': ['lucide-react', '@radix-ui/react-select'],
           'vendor-http': ['axios'],
           'vendor-swal': ['sweetalert2'],
