@@ -38,7 +38,8 @@ namespace backend.Endpoints
                 var server = string.IsNullOrWhiteSpace(dto.Server) ? "smtp.gmail.com" : dto.Server.Trim();
                 var port = dto.Port > 0 ? dto.Port : 587;
 
-                if (!EsServidorSmtpSeguro(server, port, out var smtpError))
+                var (esSeguro, smtpError) = await EsServidorSmtpSeguroAsync(server, port);
+                if (!esSeguro)
                 {
                     return Results.BadRequest(new { mensaje = smtpError });
                 }
@@ -140,44 +141,59 @@ namespace backend.Endpoints
 
                 private static readonly HashSet<int> PuertosSmtpPermitidos = new() { 25, 465, 587, 2525 };
 
-        private static bool EsServidorSmtpSeguro(string host, int port, out string? error)
+        public static async Task<(bool EsSeguro, string? Error)> EsServidorSmtpSeguroAsync(
+            string host,
+            int port,
+            bool resolverDns = true)
         {
-            error = null;
             if (!PuertosSmtpPermitidos.Contains(port))
             {
-                error = "Puerto SMTP no permitido. Usa 25, 465, 587 o 2525.";
-                return false;
+                return (false, "Puerto SMTP no permitido. Usa 25, 465, 587 o 2525.");
             }
 
             if (host.Equals("localhost", StringComparison.OrdinalIgnoreCase) ||
                 host.EndsWith(".local", StringComparison.OrdinalIgnoreCase) ||
                 host.EndsWith(".internal", StringComparison.OrdinalIgnoreCase))
             {
-                error = "El servidor SMTP no puede apuntar a hosts locales o internos.";
-                return false;
+                return (false, "El servidor SMTP no puede apuntar a hosts locales o internos.");
             }
 
             if (IPAddress.TryParse(host, out var parsedIp))
             {
                 if (EsIpPrivadaOReservada(parsedIp))
                 {
-                    error = "No se permiten direcciones IP privadas o reservadas como servidor SMTP.";
-                    return false;
+                    return (false, "No se permiten direcciones IP privadas o reservadas como servidor SMTP.");
                 }
-                return true;
+                return (true, null);
             }
 
             if (Uri.CheckHostName(host) != UriHostNameType.Dns)
             {
-                error = "Nombre de servidor SMTP inválido.";
-                return false;
+                return (false, "Nombre de servidor SMTP inválido.");
             }
 
-            return true;
+            if (resolverDns)
+            {
+                try
+                {
+                    var ips = await Dns.GetHostAddressesAsync(host);
+                    if (ips.Length == 0 || ips.Any(EsIpPrivadaOReservada))
+                    {
+                        return (false, "El servidor SMTP resuelve a una dirección IP privada o reservada.");
+                    }
+                }
+                catch (SocketException)
+                {
+                    return (false, "No se pudo resolver el nombre del servidor SMTP.");
+                }
+            }
+
+            return (true, null);
         }
 
         private static bool EsIpPrivadaOReservada(IPAddress ip)
         {
+            if (ip.IsIPv4MappedToIPv6) ip = ip.MapToIPv4();
             if (IPAddress.IsLoopback(ip) || ip.IsIPv6LinkLocal || ip.IsIPv6SiteLocal) return true;
             if (ip.AddressFamily == AddressFamily.InterNetwork)
             {

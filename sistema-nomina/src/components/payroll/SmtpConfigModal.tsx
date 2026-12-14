@@ -52,8 +52,9 @@ export const SmtpConfigModal: React.FC<SmtpConfigModalProps> = ({ isOpen, onClos
       await axios.post(`${ENDPOINTS.CONFIG}/smtp`, smtpConfig);
       if (onSaved) onSaved();
       onClose();
-    } catch (err) {
-      alert('Error al guardar la configuración SMTP en la base de datos.');
+    } catch (err: any) {
+      const msg = err.response?.data?.mensaje || 'Error al guardar la configuración SMTP en la base de datos.';
+      alert(msg);
     } finally {
       setSaving(false);
     }
