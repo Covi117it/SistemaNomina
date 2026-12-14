@@ -1,12 +1,13 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import Swal from 'sweetalert2';
 import { Empleado } from '../types/empleado';
 import { employeeApi } from '../service/api/employeeApi';
 import { useDebounce } from './useDebounce';
 
-export const useEmployees = () => {
+export const useEmployees = (enabled: boolean = true) => {
+  const retryTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [dbEmployees, setDbEmployees] = useState<Empleado[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
+  const [loading, setLoading] = useState<boolean>(false);
   const [searchTerm, setSearchTerm] = useState<string>('');
   const [statusFilter, setStatusFilter] = useState<'TODOS' | 'ACTIVO' | 'INACTIVO'>('TODOS');
   const [notification, setNotification] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
@@ -70,10 +71,18 @@ export const useEmployees = () => {
       setTotalFiltrados(filt);
       setTotalPages(pages);
       setLoading(false);
-    } catch (err) {
+    } catch (err: any) {
+      const httpStatus = err?.response?.status;
+      if (httpStatus === 401 || httpStatus === 403) {
+        setLoading(false);
+        return;
+      }
       console.error('Error cargando empleados:', err);
-      if (retries > 0) {
-        setTimeout(() => fetchDbEmployees(retries - 1, term, status, page, size), 1500);
+      if (retries > 0 && enabled) {
+        retryTimeoutRef.current = setTimeout(
+          () => fetchDbEmployees(retries - 1, term, status, page, size),
+          1500
+        );
       } else {
         setLoading(false);
       }
@@ -87,10 +96,26 @@ export const useEmployees = () => {
     }
   }, [debouncedSearchTerm, statusFilter]);
 
-  // Cargar datos debounced
+  // Cargar datos debounced solo cuando el usuario está autenticado
   useEffect(() => {
+    if (!enabled) {
+      if (retryTimeoutRef.current) {
+        clearTimeout(retryTimeoutRef.current);
+        retryTimeoutRef.current = null;
+      }
+      setLoading(false);
+      return;
+    }
+
     fetchDbEmployees(3, debouncedSearchTerm, statusFilter, currentPage, pageSize);
-  }, [debouncedSearchTerm, statusFilter, currentPage, pageSize]);
+
+    return () => {
+      if (retryTimeoutRef.current) {
+        clearTimeout(retryTimeoutRef.current);
+        retryTimeoutRef.current = null;
+      }
+    };
+  }, [enabled, debouncedSearchTerm, statusFilter, currentPage, pageSize]);
 
   const handleSaveModalEmpleado = async (empleado: Empleado, isEdit: boolean = false) => {
     try {

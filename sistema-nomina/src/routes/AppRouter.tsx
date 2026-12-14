@@ -64,7 +64,7 @@ export const AppRouter: React.FC = () => {
     handleSaveModalEmpleado,
     handleEstatusChange,
     handleDeleteIndividualEmpleado,
-  } = useEmployees();
+  } = useEmployees(Boolean(currentUser));
 
   const {
     previewNominaData,

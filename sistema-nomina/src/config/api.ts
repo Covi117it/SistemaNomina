@@ -36,7 +36,7 @@ axios.interceptors.request.use((config) => {
 axios.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401) {
+    if (error.response?.status === 401 && inMemoryAuthToken) {
       console.warn('[Axios] Sesión expirada o no autorizada (401). Limpiando credenciales...');
       clearAuthToken();
       localStorage.removeItem('auth_user');

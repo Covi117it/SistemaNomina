@@ -82,7 +82,7 @@ export const NumericCellInput: React.FC<NumericCellInputProps> = ({
       onBlur={handleBlur}
       onKeyDown={handleKeyDown}
       placeholder="0.00"
-      className={`w-32 bg-slate-50 hover:bg-slate-100/80 border border-slate-200 rounded-xl px-3 py-1.5 font-mono text-xs text-right focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 focus:outline-none transition-all ${className}`}
+      className={`w-24 xl:w-28 bg-slate-50 hover:bg-slate-100/80 border border-slate-200 rounded-xl px-2 py-1.5 font-mono text-xs text-right focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 focus:outline-none transition-all ${className}`}
     />
   );
 };
