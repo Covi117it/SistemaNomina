@@ -18,7 +18,7 @@ jobs:
   draft:
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Create draft release
         uses: crabnebula-dev/cloud-release@v0
         with:
@@ -36,16 +36,16 @@ jobs:
             platform: linux
           - os: windows-latest
             platform: windows
-          - os: macos-latest
+          - os: macos-14
             platform: macos
     runs-on: ${{ matrix.os }}
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       # Configurar Node.js y pnpm
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: 22
 
@@ -116,7 +116,7 @@ jobs:
     needs: build_desktop
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Publish release
         uses: crabnebula-dev/cloud-release@v0
         with:
