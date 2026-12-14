@@ -13,6 +13,7 @@ import axios from 'axios';
 import { authApi } from '../service/api/authApi';
 import { Usuario, CrearUsuarioRequest, ActualizarUsuarioRequest } from '../types/usuario';
 import { PageHeader } from '../components/common/PageHeader';
+import { escapeHtml } from '../utils/htmlSanitizer';
 import { StatCard } from '../components/common/StatCard';
 import { SearchInput } from '../components/common/SearchInput';
 import { PillFilterGroup } from '../components/common/PillFilterGroup';
@@ -154,7 +155,7 @@ export const UsersManagementPage: React.FC<UsersManagementPageProps> = ({
   const handleDeleteUser = async (user: Usuario) => {
     const result = await Swal.fire({
       title: '¿Eliminar usuario?',
-      html: `¿Estás seguro de que deseas eliminar la cuenta de <b>${user.nombreCompleto}</b>? Esta acción no se puede deshacer.`,
+      html: `¿Estás seguro de que deseas eliminar la cuenta de <b>${escapeHtml(user.nombreCompleto)}</b>? Esta acción no se puede deshacer.`,
       icon: 'warning',
       showCancelButton: true,
       confirmButtonColor: '#e11d48',

@@ -7,6 +7,7 @@ import { ENDPOINTS } from '../config/api';
 import { payrollApi } from '../service/api/payrollApi';
 import { isUnregisteredEmployee, mapDetalleToNominaItem } from '../utils/nominaHelpers';
 import { isRegaliaPascual } from '../utils/periodHelper';
+import { escapeHtml } from '../utils/htmlSanitizer';
 
 export const useDistributionPdf = (items: NominaItem[] = [], conceptoPeriodo: string = '') => {
   const [sending, setSending] = useState(false);
@@ -124,7 +125,7 @@ export const useDistributionPdf = (items: NominaItem[] = [], conceptoPeriodo: st
     const noRegistrados = activeItems.filter(isUnregisteredEmployee);
 
     if (noRegistrados.length > 0) {
-      const codigosLista = noRegistrados.map((i) => i.codigoEmpleado).join(', ');
+      const codigosLista = noRegistrados.map((i) => escapeHtml(i.codigoEmpleado)).join(', ');
       Swal.fire({
         title: '¡No se puede realizar el envío masivo!',
         html: `

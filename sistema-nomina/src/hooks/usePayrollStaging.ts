@@ -4,6 +4,7 @@ import { PreviewNominaResponse, NominaItem } from '../types/nomina';
 import { payrollApi } from '../service/api/payrollApi';
 import { isUnregisteredEmployee } from '../utils/nominaHelpers';
 import { getConceptoActualSugerido, isRegaliaPascual } from '../utils/periodHelper';
+import { escapeHtml } from '../utils/htmlSanitizer';
 
 export const usePayrollStaging = (onSuccessCallback?: () => void) => {
   const [previewNominaData, setPreviewNominaData] = useState<PreviewNominaResponse | null>(null);
@@ -92,7 +93,7 @@ export const usePayrollStaging = (onSuccessCallback?: () => void) => {
     const noRegistrados = previewNominaData.items.filter(isUnregisteredEmployee);
 
     if (noRegistrados.length > 0) {
-      const codigosLista = noRegistrados.map((i) => i.codigoEmpleado).join(', ');
+      const codigosLista = noRegistrados.map((i) => escapeHtml(i.codigoEmpleado)).join(', ');
       Swal.fire({
         title: '¡No se puede guardar la nómina!',
         html: `

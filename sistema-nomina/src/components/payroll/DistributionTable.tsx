@@ -7,6 +7,7 @@ import { Mail } from 'lucide-react';
 import { PdfPaystubButton } from './PdfPaystubButton';
 import { Pagination } from '../common/Pagination';
 import { isUnregisteredEmployee } from '../../utils/nominaHelpers';
+import { escapeHtml } from '../../utils/htmlSanitizer';
 
 export interface ExtendedNominaItem extends NominaItem {
   excluido?: boolean;
@@ -145,7 +146,7 @@ export const DistributionTable: React.FC<DistributionTableProps> = ({
                               html: `
                                 <div class="text-left text-xs text-slate-600 space-y-3 pt-2">
                                   <p class="font-bold text-slate-800 text-sm">
-                                    El empleado con código <span class="text-rose-600 font-extrabold font-mono">${item.codigoEmpleado}</span> no está registrado en la Base de Datos.
+                                    El empleado con código <span class="text-rose-600 font-extrabold font-mono">${escapeHtml(item.codigoEmpleado)}</span> no está registrado en la Base de Datos.
                                   </p>
                                   <p class="text-slate-500 font-medium leading-relaxed">
                                     Debe registrarlo primero en el Maestro de Personal antes de poder enviarle su comprobante por correo.
