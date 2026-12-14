@@ -4,6 +4,7 @@ using backend.Application.Features.Nomina.Queries;
 using backend.Data;
 using backend.Endpoints;  
 using backend.Services;  
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using System.Threading.RateLimiting;    
@@ -11,6 +12,7 @@ using System.Threading.RateLimiting;
 var builder = WebApplication.CreateBuilder(args);
 var port = Environment.GetEnvironmentVariable("PORT") ?? "5289";
 builder.WebHost.UseUrls($"http://0.0.0.0:{port}");
+builder.WebHost.ConfigureKestrel(options => options.AddServerHeader = false);
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
 ServerVersion serverVersion;
 try
@@ -52,15 +54,20 @@ builder.Services.AddResponseCompression(options =>
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.ForwardLimit = 1;
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
+});
+
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     options.AddPolicy("LoginLimiter", httpContext =>
     {
-        var clientIp = httpContext.Request.Headers["CF-Connecting-IP"].FirstOrDefault()
-            ?? httpContext.Request.Headers["X-Forwarded-For"].FirstOrDefault()?.Split(',')[0].Trim()
-            ?? httpContext.Connection.RemoteIpAddress?.ToString()
-            ?? "anonymous";
+        var clientIp = httpContext.Connection.RemoteIpAddress?.ToString() ?? "anonymous";
         return RateLimitPartition.GetFixedWindowLimiter(clientIp, _ => new FixedWindowRateLimiterOptions
         {
             PermitLimit = 5,
@@ -77,18 +84,21 @@ builder.Services.AddCors(options =>
         policy.SetIsOriginAllowed(origin =>
         {
             if (string.IsNullOrWhiteSpace(origin)) return false;
-            try
-            {
-                var uri = new Uri(origin);
-                return uri.Host == "localhost" 
-                    || uri.Host == "127.0.0.1" 
-                    || uri.Scheme == "tauri" 
-                    || origin.StartsWith("https://tauri.localhost", StringComparison.OrdinalIgnoreCase);
-            }
-            catch
-            {
-                return false;
-            }
+            if (!Uri.TryCreate(origin, UriKind.Absolute, out var uri)) return false;
+
+            bool esTauriLocalhost = uri.Host.Equals("tauri.localhost", StringComparison.OrdinalIgnoreCase)
+                && (uri.Scheme.Equals("https", StringComparison.OrdinalIgnoreCase)
+                    || uri.Scheme.Equals("http", StringComparison.OrdinalIgnoreCase));
+
+            bool esTauriScheme = uri.Scheme.Equals("tauri", StringComparison.OrdinalIgnoreCase)
+                && uri.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase);
+
+            bool esDevLocal = (uri.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase)
+                    || uri.Host.Equals("127.0.0.1", StringComparison.OrdinalIgnoreCase))
+                && (uri.Scheme.Equals("http", StringComparison.OrdinalIgnoreCase)
+                    || uri.Scheme.Equals("https", StringComparison.OrdinalIgnoreCase));
+
+            return esTauriLocalhost || esTauriScheme || esDevLocal;
         })
         .AllowAnyHeader()
         .AllowAnyMethod();
@@ -107,6 +117,7 @@ if (app.Environment.IsDevelopment())
     });
 }
 
+app.UseForwardedHeaders();
 app.UseResponseCompression();
 app.UseCors("AllowTauriApp");
 app.UseRateLimiter();
