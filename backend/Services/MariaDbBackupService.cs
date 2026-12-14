@@ -27,7 +27,6 @@ namespace backend.Services
 
         public async Task GenerarYSubirRespaldoAsync(string quincena, int mes, int ano)
         {
-            string tempSqlPath = string.Empty;
             string tempZipPath = string.Empty;
             string tempEncryptedPath = string.Empty;
 
@@ -36,15 +35,16 @@ namespace backend.Services
                 _logger.LogInformation("Iniciando respaldo nativo en C# para la quincena {Quincena}/{Mes}/{Ano}...", quincena, mes, ano);
 
                 string backupName = $"Respaldo_Nomina_{quincena}_{mes}_{ano}_{DateTime.Now:yyyyMMdd_HHmmss}";
-                tempSqlPath = Path.Combine(Path.GetTempPath(), $"{backupName}.sql");
                 tempZipPath = Path.Combine(Path.GetTempPath(), $"{backupName}.zip");
 
-                string sqlScript = await GenerarScriptSqlNativoAsync();
-                await File.WriteAllTextAsync(tempSqlPath, sqlScript, Encoding.UTF8);
-
+                // Escribe el SQL directamente en streaming dentro del ZIP (sin archivo .sql plano en disco ni StringBuilder gigante)
                 using (var zip = ZipFile.Open(tempZipPath, ZipArchiveMode.Create))
                 {
-                    zip.CreateEntryFromFile(tempSqlPath, $"{backupName}.sql");
+                    var entry = zip.CreateEntry($"{backupName}.sql", CompressionLevel.Optimal);
+                    await using var entryStream = entry.Open();
+                    await using var writer = new StreamWriter(entryStream, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+                    await EscribirScriptSqlNativoAsync(writer);
+                    await writer.FlushAsync();
                 }
 
                 string? backupKeyStr = Environment.GetEnvironmentVariable("BACKUP_ENCRYPTION_KEY")
@@ -110,7 +110,6 @@ namespace backend.Services
             }
             finally
             {
-                if (File.Exists(tempSqlPath)) File.Delete(tempSqlPath);
                 if (File.Exists(tempZipPath)) File.Delete(tempZipPath);
                 if (File.Exists(tempEncryptedPath)) File.Delete(tempEncryptedPath);
             }
@@ -136,86 +135,92 @@ namespace backend.Services
             await outStream.WriteAsync(cipherBytes);
         }
 
-        private async Task<string> GenerarScriptSqlNativoAsync()
+        private async Task EscribirScriptSqlNativoAsync(StreamWriter writer)
         {
-            var sb = new StringBuilder();
-            sb.AppendLine("SET FOREIGN_KEY_CHECKS = 0;");
-            sb.AppendLine();
+            await writer.WriteLineAsync("SET FOREIGN_KEY_CHECKS = 0;");
+            await writer.WriteLineAsync();
 
-            sb.AppendLine("DELETE FROM `Configuraciones`;");
-            var configs = await _db.Configuraciones.AsNoTracking().ToListAsync();
-            if (configs.Any())
+            await EscribirTablaEnLotesAsync(
+                writer,
+                "Configuraciones",
+                "INSERT INTO `Configuraciones` (`Id`, `SmtpServer`, `SmtpPort`, `SmtpSenderEmail`, `SmtpSenderName`, `SmtpUsername`, `SmtpPassword`, `SmtpEnableSsl`) VALUES",
+                _db.Configuraciones.AsNoTracking().OrderBy(c => c.Id).AsAsyncEnumerable(),
+                c => $"({c.Id}, {SqlStr(c.SmtpServer)}, {c.SmtpPort}, {SqlStr(c.SmtpSenderEmail)}, {SqlStr(c.SmtpSenderName)}, {SqlStr(c.SmtpUsername)}, {SqlStr(c.SmtpPassword)}, {(c.SmtpEnableSsl ? 1 : 0)})");
+
+            await EscribirTablaEnLotesAsync(
+                writer,
+                "Empleados",
+                "INSERT INTO `Empleados` (`Codigo`, `Nombres`, `TipoDocumento`, `Cedula`, `EStatus`, `Puesto`, `FechaIngreso`, `FechaNacimiento`, `Email`, `FechaCreacion`, `FechaActualizacion`) VALUES",
+                _db.Empleados.AsNoTracking().OrderBy(e => e.Codigo).AsAsyncEnumerable(),
+                e => $"({SqlStr(e.Codigo)}, {SqlStr(e.Nombres)}, {SqlStr(e.TipoDocumento)}, {SqlStr(e.Cedula)}, {SqlStr(e.EStatus)}, {SqlStr(e.Puesto)}, {SqlDate(e.FechaIngreso)}, {SqlDate(e.FechaNacimiento)}, {SqlStr(e.Email)}, {SqlDate(e.FechaCreacion)}, {SqlDate(e.FechaActualizacion)})");
+
+            await EscribirTablaEnLotesAsync(
+                writer,
+                "NominaPeriodos",
+                "INSERT INTO `NominaPeriodos` (`Id`, `Anio`, `Mes`, `Quincena`, `Concepto`, `FechaProcesado`, `MontoTotalDevengado`, `MontoTotalDeducciones`, `MontoTotalNeto`, `Estado`) VALUES",
+                _db.NominaPeriodos.AsNoTracking().OrderBy(p => p.Id).AsAsyncEnumerable(),
+                p => $"({p.Id}, {p.Anio}, {p.Mes}, {SqlStr(p.Quincena)}, {SqlStr(p.Concepto)}, {SqlDate(p.FechaProcesado)}, {SqlNum(p.MontoTotalDevengado)}, {SqlNum(p.MontoTotalDeducciones)}, {SqlNum(p.MontoTotalNeto)}, {SqlStr(p.Estado)})");
+
+            await EscribirTablaEnLotesAsync(
+                writer,
+                "NominaDetalles",
+                "INSERT INTO `NominaDetalles` (`Id`, `NominaPeriodoId`, `CodigoEmpleado`, `NombreEmpleadoSnapshot`, `CedulaSnapshot`, `EmailDestinatario`, `SueldoPeriodo`, `Incentivo`, `Reembolso`, `HorasExtras`, `Prestamo`, `CuotaCumpleanos`, `TotalDevengado`, `SeguroVehiculo`, `SeguroMedico`, `Sfs`, `Afp`, `Isr`, `TotalDeducciones`, `NetoPagado`, `CorreoEnviado`, `FechaEnvioCorreo`) VALUES",
+                _db.NominaDetalles.AsNoTracking().OrderBy(d => d.Id).AsAsyncEnumerable(),
+                d => $"({d.Id}, {d.NominaPeriodoId}, {SqlStr(d.CodigoEmpleado)}, {SqlStr(d.NombreEmpleadoSnapshot)}, {SqlStr(d.CedulaSnapshot)}, {SqlStr(d.EmailDestinatario)}, {SqlNum(d.SueldoPeriodo)}, {SqlNum(d.Incentivo)}, {SqlNum(d.Reembolso)}, {SqlNum(d.HorasExtras)}, {SqlNum(d.Prestamo)}, {SqlNum(d.CuotaCumpleanos)}, {SqlNum(d.TotalDevengado)}, {SqlNum(d.SeguroVehiculo)}, {SqlNum(d.SeguroMedico)}, {SqlNum(d.Sfs)}, {SqlNum(d.Afp)}, {SqlNum(d.Isr)}, {SqlNum(d.TotalDeducciones)}, {SqlNum(d.NetoPagado)}, {(d.CorreoEnviado ? 1 : 0)}, {SqlDate(d.FechaEnvioCorreo)})");
+
+            await EscribirTablaEnLotesAsync(
+                writer,
+                "EventosRecordatorios",
+                "INSERT INTO `EventosRecordatorios` (`Id`, `Titulo`, `Subtitulo`, `FechaHora`, `TipoEvento`, `Prioridad`, `Descripcion`, `AdjuntoNombre`, `TextoAccion`, `FechaCreacion`) VALUES",
+                _db.EventosRecordatorios.AsNoTracking().OrderBy(ev => ev.Id).AsAsyncEnumerable(),
+                ev => $"({ev.Id}, {SqlStr(ev.Titulo)}, {SqlStr(ev.Subtitulo)}, {SqlDate(ev.FechaHora)}, {SqlStr(ev.TipoEvento)}, {SqlStr(ev.Prioridad)}, {SqlStr(ev.Descripcion)}, {SqlStr(ev.AdjuntoNombre)}, {SqlStr(ev.TextoAccion)}, {SqlDate(ev.FechaCreacion)})");
+
+            await EscribirTablaEnLotesAsync(
+                writer,
+                "Usuarios",
+                "INSERT INTO `Usuarios` (`Id`, `NombreCompleto`, `Email`, `PasswordHash`, `Rol`, `PermisosJson`, `Activo`, `UltimoAcceso`, `FechaCreacion`, `FechaActualizacion`) VALUES",
+                _db.Usuarios.AsNoTracking().OrderBy(u => u.Id).AsAsyncEnumerable(),
+                u => $"({u.Id}, {SqlStr(u.NombreCompleto)}, {SqlStr(u.Email)}, {SqlStr(u.PasswordHash)}, {SqlStr(u.Rol)}, {SqlStr(u.PermisosJson)}, {(u.Activo ? 1 : 0)}, {SqlDate(u.UltimoAcceso)}, {SqlDate(u.FechaCreacion)}, {SqlDate(u.FechaActualizacion)})");
+
+            await EscribirTablaEnLotesAsync(
+                writer,
+                "AuditoriasAcciones",
+                "INSERT INTO `AuditoriasAcciones` (`Id`, `UsuarioId`, `Modulo`, `Tipo`, `Tarea`, `Detalles`, `FechaHora`, `DireccionIp`, `Dispositivo`) VALUES",
+                _db.AuditoriasAcciones.AsNoTracking().OrderBy(a => a.Id).AsAsyncEnumerable(),
+                a => $"({a.Id}, {a.UsuarioId}, {SqlStr(a.Modulo)}, {SqlStr(a.Tipo)}, {SqlStr(a.Tarea)}, {SqlStr(a.Detalles)}, {SqlDate(a.FechaHora)}, {SqlStr(a.DireccionIp)}, {SqlStr(a.Dispositivo)})");
+
+            await writer.WriteLineAsync("SET FOREIGN_KEY_CHECKS = 1;");
+        }
+
+        private static async Task EscribirTablaEnLotesAsync<T>(
+            StreamWriter writer,
+            string tabla,
+            string insertHeader,
+            IAsyncEnumerable<T> filas,
+            Func<T, string> formatRow,
+            int batchSize = 500)
+        {
+            await writer.WriteLineAsync($"DELETE FROM `{tabla}`;");
+            var batch = new List<string>(batchSize);
+
+            await foreach (var fila in filas)
             {
-                sb.AppendLine("INSERT INTO `Configuraciones` (`Id`, `SmtpServer`, `SmtpPort`, `SmtpSenderEmail`, `SmtpSenderName`, `SmtpUsername`, `SmtpPassword`, `SmtpEnableSsl`) VALUES");
-                var configValues = configs.Select(c => $"({c.Id}, {SqlStr(c.SmtpServer)}, {c.SmtpPort}, {SqlStr(c.SmtpSenderEmail)}, {SqlStr(c.SmtpSenderName)}, {SqlStr(c.SmtpUsername)}, {SqlStr(c.SmtpPassword)}, {(c.SmtpEnableSsl ? 1 : 0)})");
-                sb.AppendLine(string.Join(",\n", configValues) + ";");
+                batch.Add(formatRow(fila));
+                if (batch.Count >= batchSize)
+                {
+                    await writer.WriteLineAsync(insertHeader);
+                    await writer.WriteLineAsync(string.Join(",\n", batch) + ";");
+                    batch.Clear();
+                }
             }
-            sb.AppendLine();
 
-            sb.AppendLine("DELETE FROM `Empleados`;");
-            var empleados = await _db.Empleados.AsNoTracking().OrderBy(e => e.Codigo).ToListAsync();
-            if (empleados.Any())
+            if (batch.Count > 0)
             {
-                sb.AppendLine("INSERT INTO `Empleados` (`Codigo`, `Nombres`, `TipoDocumento`, `Cedula`, `EStatus`, `Puesto`, `FechaIngreso`, `FechaNacimiento`, `Email`, `FechaCreacion`, `FechaActualizacion`) VALUES");
-                var empValues = empleados.Select(e => $"({SqlStr(e.Codigo)}, {SqlStr(e.Nombres)}, {SqlStr(e.TipoDocumento)}, {SqlStr(e.Cedula)}, {SqlStr(e.EStatus)}, {SqlStr(e.Puesto)}, {SqlDate(e.FechaIngreso)}, {SqlDate(e.FechaNacimiento)}, {SqlStr(e.Email)}, {SqlDate(e.FechaCreacion)}, {SqlDate(e.FechaActualizacion)})");
-                sb.AppendLine(string.Join(",\n", empValues) + ";");
+                await writer.WriteLineAsync(insertHeader);
+                await writer.WriteLineAsync(string.Join(",\n", batch) + ";");
             }
-            sb.AppendLine();
 
-            sb.AppendLine("DELETE FROM `NominaPeriodos`;");
-            var periodos = await _db.NominaPeriodos.AsNoTracking().OrderBy(p => p.Id).ToListAsync();
-            if (periodos.Any())
-            {
-                sb.AppendLine("INSERT INTO `NominaPeriodos` (`Id`, `Mes`, `Quincena`, `Concepto`, `FechaProcesado`, `MontoTotalDevengado`, `MontoTotalDeducciones`, `MontoTotalNeto`, `Estado`) VALUES");
-                var periodValues = periodos.Select(p => $"({p.Id}, {p.Mes}, {SqlStr(p.Quincena)}, {SqlStr(p.Concepto)}, {SqlDate(p.FechaProcesado)}, {SqlNum(p.MontoTotalDevengado)}, {SqlNum(p.MontoTotalDeducciones)}, {SqlNum(p.MontoTotalNeto)}, {SqlStr(p.Estado)})");
-                sb.AppendLine(string.Join(",\n", periodValues) + ";");
-            }
-            sb.AppendLine();
-
-            sb.AppendLine("DELETE FROM `NominaDetalles`;");
-            var detalles = await _db.NominaDetalles.AsNoTracking().OrderBy(d => d.Id).ToListAsync();
-            if (detalles.Any())
-            {
-                sb.AppendLine("INSERT INTO `NominaDetalles` (`Id`, `NominaPeriodoId`, `CodigoEmpleado`, `NombreEmpleadoSnapshot`, `CedulaSnapshot`, `EmailDestinatario`, `SueldoPeriodo`, `Incentivo`, `Reembolso`, `HorasExtras`, `Prestamo`, `CuotaCumpleanos`, `TotalDevengado`, `SeguroVehiculo`, `SeguroMedico`, `Sfs`, `Afp`, `Isr`, `TotalDeducciones`, `NetoPagado`, `CorreoEnviado`, `FechaEnvioCorreo`) VALUES");
-                var detValues = detalles.Select(d => $"({d.Id}, {d.NominaPeriodoId}, {SqlStr(d.CodigoEmpleado)}, {SqlStr(d.NombreEmpleadoSnapshot)}, {SqlStr(d.CedulaSnapshot)}, {SqlStr(d.EmailDestinatario)}, {SqlNum(d.SueldoPeriodo)}, {SqlNum(d.Incentivo)}, {SqlNum(d.Reembolso)}, {SqlNum(d.HorasExtras)}, {SqlNum(d.Prestamo)}, {SqlNum(d.CuotaCumpleanos)}, {SqlNum(d.TotalDevengado)}, {SqlNum(d.SeguroVehiculo)}, {SqlNum(d.SeguroMedico)}, {SqlNum(d.Sfs)}, {SqlNum(d.Afp)}, {SqlNum(d.Isr)}, {SqlNum(d.TotalDeducciones)}, {SqlNum(d.NetoPagado)}, {(d.CorreoEnviado ? 1 : 0)}, {SqlDate(d.FechaEnvioCorreo)})");
-                sb.AppendLine(string.Join(",\n", detValues) + ";");
-            }
-            sb.AppendLine();
-
-            sb.AppendLine("DELETE FROM `EventosRecordatorios`;");
-            var eventos = await _db.EventosRecordatorios.AsNoTracking().OrderBy(ev => ev.Id).ToListAsync();
-            if (eventos.Any())
-            {
-                sb.AppendLine("INSERT INTO `EventosRecordatorios` (`Id`, `Titulo`, `Subtitulo`, `FechaHora`, `TipoEvento`, `Prioridad`, `Descripcion`, `AdjuntoNombre`, `TextoAccion`, `FechaCreacion`) VALUES");
-                var eventValues = eventos.Select(ev => $"({ev.Id}, {SqlStr(ev.Titulo)}, {SqlStr(ev.Subtitulo)}, {SqlDate(ev.FechaHora)}, {SqlStr(ev.TipoEvento)}, {SqlStr(ev.Prioridad)}, {SqlStr(ev.Descripcion)}, {SqlStr(ev.AdjuntoNombre)}, {SqlStr(ev.TextoAccion)}, {SqlDate(ev.FechaCreacion)})");
-                sb.AppendLine(string.Join(",\n", eventValues) + ";");
-            }
-            sb.AppendLine();
-
-            sb.AppendLine("DELETE FROM `Usuarios`;");
-            var usuarios = await _db.Usuarios.AsNoTracking().OrderBy(u => u.Id).ToListAsync();
-            if (usuarios.Any())
-            {
-                sb.AppendLine("INSERT INTO `Usuarios` (`Id`, `NombreCompleto`, `Email`, `PasswordHash`, `Rol`, `PermisosJson`, `Activo`, `UltimoAcceso`, `FechaCreacion`, `FechaActualizacion`) VALUES");
-                var userValues = usuarios.Select(u => $"({u.Id}, {SqlStr(u.NombreCompleto)}, {SqlStr(u.Email)}, {SqlStr(u.PasswordHash)}, {SqlStr(u.Rol)}, {SqlStr(u.PermisosJson)}, {(u.Activo ? 1 : 0)}, {SqlDate(u.UltimoAcceso)}, {SqlDate(u.FechaCreacion)}, {SqlDate(u.FechaActualizacion)})");
-                sb.AppendLine(string.Join(",\n", userValues) + ";");
-            }
-            sb.AppendLine();
-
-            sb.AppendLine("DELETE FROM `AuditoriasAcciones`;");
-            var auditorias = await _db.AuditoriasAcciones.AsNoTracking().OrderBy(a => a.Id).ToListAsync();
-            if (auditorias.Any())
-            {
-                sb.AppendLine("INSERT INTO `AuditoriasAcciones` (`Id`, `UsuarioId`, `Modulo`, `Tipo`, `Tarea`, `Detalles`, `FechaHora`, `DireccionIp`, `Dispositivo`) VALUES");
-                var auditValues = auditorias.Select(a => $"({a.Id}, {a.UsuarioId}, {SqlStr(a.Modulo)}, {SqlStr(a.Tipo)}, {SqlStr(a.Tarea)}, {SqlStr(a.Detalles)}, {SqlDate(a.FechaHora)}, {SqlStr(a.DireccionIp)}, {SqlStr(a.Dispositivo)})");
-                sb.AppendLine(string.Join(",\n", auditValues) + ";");
-            }
-            sb.AppendLine();
-
-            sb.AppendLine("SET FOREIGN_KEY_CHECKS = 1;");
-            return sb.ToString();
-
-            
+            await writer.WriteLineAsync();
         }
 
         private static string SqlStr(string? value)

@@ -12,6 +12,19 @@ export default defineConfig(async () => ({
     tailwindcss(),
   ],
 
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          'vendor-react': ['react', 'react-dom'],
+          'vendor-ui': ['lucide-react', '@radix-ui/react-select'],
+          'vendor-http': ['axios'],
+          'vendor-swal': ['sweetalert2'],
+        },
+      },
+    },
+  },
+
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
   clearScreen: false,
   server: {

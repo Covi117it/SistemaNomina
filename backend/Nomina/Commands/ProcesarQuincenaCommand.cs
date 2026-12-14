@@ -138,7 +138,7 @@ namespace backend.Application.Features.Nomina.Commands
                     {
                         using var scope = _scopeFactory.CreateScope();
                         var backupService = scope.ServiceProvider.GetRequiredService<IMariaDbBackupService>();
-                        await backupService.GenerarYSubirRespaldoAsync(nuevoPeriodo.Quincena, nuevoPeriodo.Mes, DateTime.UtcNow.Year);
+                        await backupService.GenerarYSubirRespaldoAsync(nuevoPeriodo.Quincena, nuevoPeriodo.Mes, nuevoPeriodo.Anio);
                     }
                     catch (Exception ex)
                     {
