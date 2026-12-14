@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { NominaItem } from '../types/nomina';
 import { payrollApi } from '../service/api/payrollApi';
-import { configApi } from '../service/api/configApi';
 
 export const usePaystubEmailDispatcher = () => {
   const [sendingId, setSendingId] = useState<string | number | null>(null);
@@ -20,11 +19,9 @@ export const usePaystubEmailDispatcher = () => {
 
     setSendingId(id);
     try {
-      const smtpConfig = await configApi.getSmtpConfig();
       await payrollApi.sendPaystubEmails({
         items: [item],
         conceptoPeriodo,
-        smtpConfig,
       });
       setSentIds((prev) => new Set(prev).add(id));
       return true;
@@ -44,11 +41,9 @@ export const usePaystubEmailDispatcher = () => {
 
     setIsBatchSending(true);
     try {
-      const smtpConfig = await configApi.getSmtpConfig();
       await payrollApi.sendPaystubEmails({
         items,
         conceptoPeriodo,
-        smtpConfig,
       });
       items.forEach((item) => {
         if (item.codigoEmpleado) {

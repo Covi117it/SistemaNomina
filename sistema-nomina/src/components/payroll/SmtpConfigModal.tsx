@@ -21,6 +21,8 @@ export const SmtpConfigModal: React.FC<SmtpConfigModalProps> = ({ isOpen, onClos
   });
   const [saving, setSaving] = useState(false);
 
+  const [hasPassword, setHasPassword] = useState(false);
+
   useEffect(() => {
     if (isOpen) {
       axios.get(`${ENDPOINTS.CONFIG}/smtp`)
@@ -34,9 +36,10 @@ export const SmtpConfigModal: React.FC<SmtpConfigModalProps> = ({ isOpen, onClos
               username: res.data.username || '',
               senderEmail: res.data.senderEmail || '',
               senderName: cleanSender,
-              password: res.data.password || '',
+              password: '',
               enableSsl: res.data.enableSsl ?? true,
             });
+            setHasPassword(Boolean(res.data.hasPassword));
           }
         })
         .catch(() => {});
@@ -127,7 +130,7 @@ export const SmtpConfigModal: React.FC<SmtpConfigModalProps> = ({ isOpen, onClos
             <label className="block text-xs font-bold text-slate-600 mb-1">Contraseña de Aplicación</label>
             <input
               type="password"
-              placeholder="••••••••••••"
+              placeholder={hasPassword ? '•••••••• (guardada — dejar vacío para mantener)' : '••••••••••••'}
               value={smtpConfig.password}
               onChange={(e) => setSmtpConfig({ ...smtpConfig, password: e.target.value })}
               className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium"

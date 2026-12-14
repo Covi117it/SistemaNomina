@@ -1,3 +1,5 @@
+using System.Net;
+using System.Net.Sockets;
 using backend.Common;
 using backend.Data;
 using backend.DTOs;
@@ -14,35 +16,33 @@ namespace backend.Endpoints
             var group = app.MapGroup("/api/config")
                            .WithTags("Configuración del Sistema");
 
-            group.MapGet("/smtp", async (AppDbContext db, ICryptoService cryptoService) =>
+           group.MapGet("/smtp", async (AppDbContext db) =>
             {
-                var config = await db.Configuraciones.FirstOrDefaultAsync();
-                if (config == null)
+                var config = await db.Configuraciones.AsNoTracking().FirstOrDefaultAsync();
+                return Results.Ok(new SmtpSettingsResponseDto
                 {
-                    config = new ConfiguracionSistema();
-                    await db.Configuraciones.AddAsync(config);
-                    await db.SaveChangesAsync();
-                }
-
-                // Descifrar la contraseña almacenada de forma segura
-                string decryptedPassword = cryptoService.Decrypt(config.SmtpPassword ?? "");
-
-                return Results.Ok(new SmtpSettings
-                {
-                    Server = config.SmtpServer,
-                    Port = config.SmtpPort,
-                    SenderName = config.SmtpSenderName,
-                    SenderEmail = config.SmtpSenderEmail,
-                    Username = config.SmtpUsername,
-                    Password = decryptedPassword,
-                    EnableSsl = config.SmtpEnableSsl
+                    Server = config?.SmtpServer ?? "smtp.gmail.com",
+                    Port = config?.SmtpPort ?? 587,
+                    SenderName = config?.SmtpSenderName ?? "Enfoco Nómina",
+                    SenderEmail = config?.SmtpSenderEmail ?? "",
+                    Username = config?.SmtpUsername ?? "",
+                    HasPassword = !string.IsNullOrWhiteSpace(config?.SmtpPassword),
+                    EnableSsl = config?.SmtpEnableSsl ?? true
                 });
             })
             .RequirePermission(Permissions.UsuariosManage)
-            .WithSummary("Obtiene la configuración del servidor SMTP guardada en la base de datos.");
+            .WithSummary("Obtiene la configuración del servidor SMTP guardada en la base de datos (sin exponer la contraseña).");
 
             group.MapPost("/smtp", async (SmtpSettings dto, AppDbContext db, ICryptoService cryptoService) =>
             {
+                var server = string.IsNullOrWhiteSpace(dto.Server) ? "smtp.gmail.com" : dto.Server.Trim();
+                var port = dto.Port > 0 ? dto.Port : 587;
+
+                if (!EsServidorSmtpSeguro(server, port, out var smtpError))
+                {
+                    return Results.BadRequest(new { mensaje = smtpError });
+                }
+
                 var config = await db.Configuraciones.FirstOrDefaultAsync();
                 if (config == null)
                 {
@@ -50,16 +50,19 @@ namespace backend.Endpoints
                     await db.Configuraciones.AddAsync(config);
                 }
 
-                config.SmtpServer = string.IsNullOrWhiteSpace(dto.Server) ? "smtp.gmail.com" : dto.Server.Trim();
-                config.SmtpPort = dto.Port > 0 ? dto.Port : 587;
+                config.SmtpServer = server;
+                config.SmtpPort = port;
                 config.SmtpSenderName = string.IsNullOrWhiteSpace(dto.SenderName) || dto.SenderName.Contains("Institucional")
-                    ? "Enfoco Nómina" 
+                    ? "Enfoco Nómina"
                     : dto.SenderName.Trim();
                 config.SmtpSenderEmail = dto.SenderEmail?.Trim() ?? "";
                 config.SmtpUsername = string.IsNullOrWhiteSpace(dto.Username) ? (dto.SenderEmail?.Trim() ?? "") : dto.Username.Trim();
-                
-                // Cifrar la contraseña SMTP antes de persistir en la base de datos
-                config.SmtpPassword = string.IsNullOrWhiteSpace(dto.Password) ? "" : cryptoService.Encrypt(dto.Password.Trim());
+
+                // Solo actualizar la contraseña si el usuario envió una nueva; si viene vacía, conservar la actual
+                if (!string.IsNullOrWhiteSpace(dto.Password))
+                {
+                    config.SmtpPassword = cryptoService.Encrypt(dto.Password.Trim());
+                }
                 config.SmtpEnableSsl = dto.EnableSsl;
 
                 await db.SaveChangesAsync();
@@ -134,5 +137,61 @@ namespace backend.Endpoints
             .RequireSession()
             .WithSummary("Devuelve los catálogos estandarizados del sistema.");
         }
+
+                private static readonly HashSet<int> PuertosSmtpPermitidos = new() { 25, 465, 587, 2525 };
+
+        private static bool EsServidorSmtpSeguro(string host, int port, out string? error)
+        {
+            error = null;
+            if (!PuertosSmtpPermitidos.Contains(port))
+            {
+                error = "Puerto SMTP no permitido. Usa 25, 465, 587 o 2525.";
+                return false;
+            }
+
+            if (host.Equals("localhost", StringComparison.OrdinalIgnoreCase) ||
+                host.EndsWith(".local", StringComparison.OrdinalIgnoreCase) ||
+                host.EndsWith(".internal", StringComparison.OrdinalIgnoreCase))
+            {
+                error = "El servidor SMTP no puede apuntar a hosts locales o internos.";
+                return false;
+            }
+
+            if (IPAddress.TryParse(host, out var parsedIp))
+            {
+                if (EsIpPrivadaOReservada(parsedIp))
+                {
+                    error = "No se permiten direcciones IP privadas o reservadas como servidor SMTP.";
+                    return false;
+                }
+                return true;
+            }
+
+            if (Uri.CheckHostName(host) != UriHostNameType.Dns)
+            {
+                error = "Nombre de servidor SMTP inválido.";
+                return false;
+            }
+
+            return true;
+        }
+
+        private static bool EsIpPrivadaOReservada(IPAddress ip)
+        {
+            if (IPAddress.IsLoopback(ip) || ip.IsIPv6LinkLocal || ip.IsIPv6SiteLocal) return true;
+            if (ip.AddressFamily == AddressFamily.InterNetwork)
+            {
+                var b = ip.GetAddressBytes();
+                return b[0] == 10
+                    || b[0] == 127
+                    || (b[0] == 169 && b[1] == 254)
+                    || (b[0] == 172 && b[1] >= 16 && b[1] <= 31)
+                    || (b[0] == 192 && b[1] == 168)
+                    || b[0] == 0;
+            }
+            return false;
+        }
     }
+
+    
 }

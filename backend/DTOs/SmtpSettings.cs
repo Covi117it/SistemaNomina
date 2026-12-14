@@ -14,6 +14,17 @@ namespace backend.DTOs
         public bool EnableSsl { get; set; } = true;
     }
 
+    public class SmtpSettingsResponseDto
+    {
+        public string Server { get; set; } = "smtp.gmail.com";
+        public int Port { get; set; } = 587;
+        public string SenderName { get; set; } = "ENFOCO NÓMINA";
+        public string SenderEmail { get; set; } = "";
+        public string Username { get; set; } = "";
+        public bool HasPassword { get; set; }
+        public bool EnableSsl { get; set; } = true;
+    }
+
     public class EmailTaskDto
     {
         public string CodigoEmpleado { get; set; } = string.Empty;
@@ -37,6 +48,5 @@ namespace backend.DTOs
     {
         public List<NominaItemDto> Items { get; set; } = new();
         public string ConceptoPeriodo { get; set; } = string.Empty;
-        public SmtpSettings SmtpConfig { get; set; } = new();
     }
 }

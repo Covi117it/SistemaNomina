@@ -13,21 +13,24 @@ namespace backend.Application.Features.Nomina.Commands
 {
     public record EnviarVolantesCommand(
         List<NominaItemDto> Items,
-        string ConceptoPeriodo,
-        SmtpSettings SmtpConfig
+        string ConceptoPeriodo
     );
-
     public class EnviarVolantesCommandHandler
     {
         private readonly IPdfService _pdfService;
         private readonly IEmailService _emailService;
         private readonly AppDbContext _db;
-
-        public EnviarVolantesCommandHandler(IPdfService pdfService, IEmailService emailService, AppDbContext db)
+        private readonly ICryptoService _cryptoService;
+        public EnviarVolantesCommandHandler(
+            IPdfService pdfService,
+            IEmailService emailService,
+            AppDbContext db,
+            ICryptoService cryptoService)
         {
             _pdfService = pdfService;
             _emailService = emailService;
             _db = db;
+            _cryptoService = cryptoService;
         }
 
         public async Task<IResult> HandleAsync(EnviarVolantesCommand command)
@@ -37,8 +40,39 @@ namespace backend.Application.Features.Nomina.Commands
                 return Results.BadRequest(new { mensaje = "No hay elementos de nómina para enviar." });
             }
 
-            // VALIDACIÓN: Evitar envío si hay empleados no registrados
-            var noRegistrados = NominaEmpleadoValidator.ObtenerNoRegistrados(command.Items);
+            // Cargar configuración SMTP directamente desde la base de datos (anti-SSRF)
+            var config = await _db.Configuraciones.AsNoTracking().FirstOrDefaultAsync();
+            if (config == null || string.IsNullOrWhiteSpace(config.SmtpServer) || string.IsNullOrWhiteSpace(config.SmtpPassword))
+            {
+                return Results.BadRequest(new { mensaje = "La configuración SMTP del sistema no está completa. Configúrela antes de enviar volantes." });
+            }
+
+            var smtpConfig = new SmtpSettings
+            {
+                Server = config.SmtpServer,
+                Port = config.SmtpPort,
+                SenderName = config.SmtpSenderName,
+                SenderEmail = config.SmtpSenderEmail,
+                Username = config.SmtpUsername,
+                Password = _cryptoService.Decrypt(config.SmtpPassword),
+                EnableSsl = config.SmtpEnableSsl
+            };
+
+            // 2. Validar existencia y correos reales en la BD (anti-Open Relay y sin N+1)
+            var codigosSolicitados = command.Items
+                .Select(i => i.CodigoEmpleado?.Trim())
+                .Where(c => !string.IsNullOrWhiteSpace(c))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            var empleadosBd = await _db.Empleados
+                .AsNoTracking()
+                .Where(e => codigosSolicitados.Contains(e.Codigo))
+                .ToDictionaryAsync(e => e.Codigo, StringComparer.OrdinalIgnoreCase);
+
+            var noRegistrados = command.Items
+                .Where(i => string.IsNullOrWhiteSpace(i.CodigoEmpleado) || !empleadosBd.ContainsKey(i.CodigoEmpleado.Trim()))
+                .ToList();
 
             if (noRegistrados.Count > 0)
             {
@@ -52,15 +86,20 @@ namespace backend.Application.Features.Nomina.Commands
             var tasks = new List<EmailTaskDto>();
             foreach (var item in command.Items)
             {
-                if (string.IsNullOrWhiteSpace(item.EmailDestinatario) || !item.EmailDestinatario.Contains("@"))
+                var empleadoReal = empleadosBd[item.CodigoEmpleado.Trim()];
+                var emailReal = empleadoReal.Email?.Trim();
+
+                if (string.IsNullOrWhiteSpace(emailReal) || !emailReal.Contains("@"))
                     continue;
 
                 var pdfBytes = _pdfService.GenerarVolantePdf(item, command.ConceptoPeriodo);
                 tasks.Add(new EmailTaskDto
                 {
-                    CodigoEmpleado = item.CodigoEmpleado,
-                    NombreEmpleado = item.NombreEmpleado ?? "Empleado",
-                    EmailDestinatario = item.EmailDestinatario,
+                    CodigoEmpleado = empleadoReal.Codigo,
+                    NombreEmpleado = !string.IsNullOrWhiteSpace(empleadoReal.Nombres)
+                        ? empleadoReal.Nombres
+                        : (item.NombreEmpleado ?? "Empleado"),
+                    EmailDestinatario = emailReal,
                     PdfBytes = pdfBytes,
                     NetoPagado = item.NetoAPagar,
                     TotalDevengado = item.TotalDevengado,
@@ -68,7 +107,7 @@ namespace backend.Application.Features.Nomina.Commands
                 });
             }
 
-            var resultados = await _emailService.EnviarVolantesMasivosAsync(tasks, command.ConceptoPeriodo, command.SmtpConfig);
+            var resultados = await _emailService.EnviarVolantesMasivosAsync(tasks, command.ConceptoPeriodo, smtpConfig);
             int exitosos = resultados.Count(r => r.Exitoso);
             int fallidos = resultados.Count(r => !r.Exitoso);
 

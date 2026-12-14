@@ -38,7 +38,6 @@ export const payrollApi = {
   sendPaystubEmails: async (payload: {
     items: NominaItem[];
     conceptoPeriodo: string;
-    smtpConfig: any;
   }): Promise<void> => {
     await axios.post(`${ENDPOINTS.NOMINA}/enviar-volantes-correo`, payload);
   },

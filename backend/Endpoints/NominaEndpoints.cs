@@ -146,7 +146,7 @@ namespace backend.Endpoints
             // Envío de volantes de pago por correo
             group.MapPost("/enviar-volantes-correo", async (EnviarVolantesRequestDto request, EnviarVolantesCommandHandler handler, AppDbContext db, HttpContext httpContext) =>
             {
-                var resultado = await handler.HandleAsync(new EnviarVolantesCommand(request.Items, request.ConceptoPeriodo, request.SmtpConfig));
+                var resultado = await handler.HandleAsync(new EnviarVolantesCommand(request.Items, request.ConceptoPeriodo));
                 var currentUser = httpContext.Items["CurrentUser"] as Usuario;
                 if (currentUser != null)
                 {

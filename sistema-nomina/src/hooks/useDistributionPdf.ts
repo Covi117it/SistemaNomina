@@ -155,11 +155,9 @@ export const useDistributionPdf = (items: NominaItem[] = [], conceptoPeriodo: st
     setDispatchResult(null);
 
     try {
-      const smtpRes = await axios.get(`${ENDPOINTS.CONFIG}/smtp`);
       const payload = {
         items: activeItems,
         conceptoPeriodo: periodoNombre,
-        smtpConfig: smtpRes.data,
       };
 
       const res = await axios.post(`${ENDPOINTS.NOMINA}/enviar-volantes-correo`, payload);
