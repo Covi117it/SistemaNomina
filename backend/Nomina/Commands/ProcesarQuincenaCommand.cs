@@ -162,7 +162,8 @@ namespace backend.Application.Features.Nomina.Commands
             catch (Exception ex)
             {
                 await transaction.RollbackAsync();
-                return Results.Problem($"Error al procesar la nómina: {ex.Message}");
+                _logger.LogError(ex, "Error al procesar y guardar la nómina.");
+                return Results.Problem("Ocurrió un error interno al procesar la nómina. Intente nuevamente.");
             }
         }
     }

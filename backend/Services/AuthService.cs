@@ -16,6 +16,7 @@ namespace backend.Services
         private readonly AppDbContext _db;
         private readonly IMemoryCache _cache;
         private const string CacheKeyPrefix = "auth_session_";
+        private const string DummyPasswordHash = "$2a$12$abcdefghijklmnopqrstuuABCDEFGHIJKLMNOPQRSTUVWXYZ01234";
 
         public AuthService(AppDbContext db, IMemoryCache cache)
         {
@@ -35,7 +36,10 @@ namespace backend.Services
             var usuario = await _db.Usuarios
                 .FirstOrDefaultAsync(u => u.Email.ToLower() == emailNormalizado);
 
-            if (usuario == null)
+            string hashAComparar = usuario?.PasswordHash ?? DummyPasswordHash;
+            bool passwordValida = BCrypt.Net.BCrypt.Verify(request.Password, hashAComparar);
+
+            if (usuario == null || !passwordValida)
             {
                 return new AuthResult<LoginResponseDto>(false, "Correo electrónico o contraseña incorrectos.", StatusCodes.Status400BadRequest);
             }
@@ -43,12 +47,6 @@ namespace backend.Services
             if (!usuario.Activo)
             {
                 return new AuthResult<LoginResponseDto>(false, "Este usuario se encuentra inactivo. Contacte al administrador.", StatusCodes.Status400BadRequest);
-            }
-
-            bool passwordValida = BCrypt.Net.BCrypt.Verify(request.Password, usuario.PasswordHash);
-            if (!passwordValida)
-            {
-                return new AuthResult<LoginResponseDto>(false, "Correo electrónico o contraseña incorrectos.", StatusCodes.Status400BadRequest);
             }
 
             usuario.UltimoAcceso = DateTime.UtcNow;
@@ -131,9 +129,12 @@ namespace backend.Services
                 return new AuthResult<LoginResponseDto>(false, "El usuario se encuentra inactivo. Contacte al administrador.", StatusCodes.Status400BadRequest);
             }
 
-            // Renueva la sesión por otros 30 días
+            bool esSesionPersistente = (sesion.FechaExpiracion - sesion.FechaCreacion).TotalDays > 2;
             sesion.UltimoUso = DateTime.UtcNow;
-            sesion.FechaExpiracion = DateTime.UtcNow.AddDays(30);
+            if (esSesionPersistente)
+            {
+                sesion.FechaExpiracion = DateTime.UtcNow.AddDays(30);
+            }
             sesion.Usuario.UltimoAcceso = DateTime.UtcNow;
             await _db.SaveChangesAsync();
             _cache.Remove($"{CacheKeyPrefix}{tokenHash}");

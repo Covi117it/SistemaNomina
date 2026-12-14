@@ -193,15 +193,18 @@ namespace backend.Services
 
         private static string GenerarCuerpoHtmlVolante(EmailTaskDto task, string conceptoPeriodo, bool esRegalia = false)
         {
+            string nombreSeguro = System.Net.WebUtility.HtmlEncode(task.NombreEmpleado);
+            string conceptoSeguro = System.Net.WebUtility.HtmlEncode(conceptoPeriodo);
+
             string mensajePeriodo = esRegalia
-                ? $"Se ha emitido tu comprobante de pago correspondiente a tu <strong style='color: #0f172a;'>{conceptoPeriodo}</strong>."
-                : $"Se ha emitido tu volante de pago correspondiente a la <strong style='color: #0f172a;'>{conceptoPeriodo}</strong>.";
+                ? $"Se ha emitido tu comprobante de pago correspondiente a tu <strong style='color: #0f172a;'>{conceptoSeguro}</strong>."
+                : $"Se ha emitido tu volante de pago correspondiente a la <strong style='color: #0f172a;'>{conceptoSeguro}</strong>.";
 
             return $@"
                  <div style='font-family: -apple-system, BlinkMacSystemFont, ""Segoe UI"", Roboto, Helvetica, Arial, sans-serif; color: #1e293b; max-width: 600px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 16px; padding: 32px 28px; background-color: #ffffff; line-height: 1.5;'>
                     <!-- Saludo y Período -->
                     <div style='padding-bottom: 4px;'>
-                        <p style='margin: 0; font-size: 15px; color: #64748b;'>Hola, <strong style='color: #0f172a; font-weight: 700;'>{task.NombreEmpleado}</strong></p>
+                        <p style='margin: 0; font-size: 15px; color: #64748b;'>Hola, <strong style='color: #0f172a; font-weight: 700;'>{nombreSeguro}</strong></p>
                         <p style='margin: 6px 0 0 0; font-size: 14px; color: #64748b;'>{mensajePeriodo}</p>
                     </div>
 

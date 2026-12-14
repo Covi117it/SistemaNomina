@@ -133,7 +133,7 @@ app.Use(async (context, next) =>
     await next();
 });
 
-app.MapGet("/api/health", async (AppDbContext dbContext) => 
+app.MapGet("/api/health", async (AppDbContext dbContext, ILogger<Program> logger) => 
 {
     try
     {
@@ -159,12 +159,13 @@ app.MapGet("/api/health", async (AppDbContext dbContext) =>
     }
     catch (Exception ex)
     {
-        return Results.Json(new 
-        { 
-            Status = "Starting", 
+        logger.LogError(ex, "Error al verificar la conexión con la base de datos en /api/health.");
+        return Results.Json(new
+        {
+            Status = "Starting",
             Database = "Connecting",
-            Message = $"Conectando a la base de datos: {ex.Message}", 
-            Timestamp = DateTime.Now 
+            Message = "Conectando a la base de datos...",
+            Timestamp = DateTime.UtcNow
         }, statusCode: StatusCodes.Status503ServiceUnavailable);
     }
 }).WithName("GetHealthCheck");
