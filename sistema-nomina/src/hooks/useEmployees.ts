@@ -89,12 +89,15 @@ export const useEmployees = (enabled: boolean = true) => {
     }
   };
 
-  // Resetear a página 1 cuando cambia el término o filtro
-  useEffect(() => {
-    if (currentPage !== 1) {
-      setCurrentPage(1);
-    }
-  }, [debouncedSearchTerm, statusFilter]);
+  const handleSetSearchTerm = (term: string) => {
+    setSearchTerm(term);
+    setCurrentPage(1);
+  };
+
+  const handleSetStatusFilter = (status: 'TODOS' | 'ACTIVO' | 'INACTIVO') => {
+    setStatusFilter(status);
+    setCurrentPage(1);
+  };
 
   // Cargar datos debounced solo cuando el usuario está autenticado
   useEffect(() => {
@@ -186,9 +189,9 @@ export const useEmployees = (enabled: boolean = true) => {
     dbEmployees,
     loading,
     searchTerm,
-    setSearchTerm,
+    setSearchTerm: handleSetSearchTerm,
     statusFilter,
-    setStatusFilter,
+    setStatusFilter: handleSetStatusFilter,
     notification,
     setNotification,
     updatingCodigo,

@@ -8,6 +8,7 @@ import { PayrollHistorySummaryTable } from './PayrollHistorySummaryTable';
 import { PayrollHistorySearchResultsTable } from './PayrollHistorySearchResultsTable';
 import { Calendar, Filter, Gift, Layers, RefreshCw } from 'lucide-react';
 import { ENDPOINTS } from '../../config/api';
+import { useDebounce } from '../../hooks/useDebounce';
 
 const PDFPaystubModal = lazy(() =>
   import('./PDFPaystubModal').then((m) => ({ default: m.PDFPaystubModal }))
@@ -21,6 +22,7 @@ export const PayrollHistoryTab: React.FC<PayrollHistoryTabProps> = ({ isActive }
   const [historyRecords, setHistoryRecords] = useState<any[]>([]);
   const [loadingHistory, setLoadingHistory] = useState<boolean>(false);
   const [historySearchTerm, setHistorySearchTerm] = useState<string>('');
+  const debouncedHistorySearch = useDebounce(historySearchTerm, 300);
   const [selectedYear, setSelectedYear] = useState<string>(new Date().getFullYear().toString());
   const [selectedMonth, setSelectedMonth] = useState<string>('TODOS');
   const [selectedQuincena, setSelectedQuincena] = useState<string>('TODAS');
@@ -41,30 +43,37 @@ export const PayrollHistoryTab: React.FC<PayrollHistoryTabProps> = ({ isActive }
       .catch(() => {});
   }, []);
 
-  const fetchHistoryRecords = async () => {
+  const fetchHistoryRecords = async (signal?: AbortSignal) => {
     setLoadingHistory(true);
     try {
+      const searchParam = debouncedHistorySearch.trim();
       const res = await axios.get(`${ENDPOINTS.NOMINA}/historico`, {
         params: {
           anio: selectedYear,
           mes: selectedMonth === 'TODOS' ? null : selectedMonth,
           quincena: onlyRegalias ? 'RP' : selectedQuincena === 'TODAS' ? null : selectedQuincena,
-          search: historySearchTerm && historySearchTerm.trim() !== '' ? historySearchTerm : null,
+          search: searchParam !== '' ? searchParam : null,
         },
+        signal,
       });
       setHistoryRecords(res.data);
     } catch (err) {
-      console.error('Error al consultar el histórico:', err);
+      if (!axios.isCancel(err)) {
+        console.error('Error al consultar el histórico:', err);
+      }
     } finally {
-      setLoadingHistory(false);
+      if (!signal?.aborted) {
+        setLoadingHistory(false);
+      }
     }
   };
 
   useEffect(() => {
-    if (isActive) {
-      fetchHistoryRecords();
-    }
-  }, [isActive, selectedYear, selectedMonth, selectedQuincena, onlyRegalias, historySearchTerm]);
+    if (!isActive) return;
+    const controller = new AbortController();
+    fetchHistoryRecords(controller.signal);
+    return () => controller.abort();
+  }, [isActive, selectedYear, selectedMonth, selectedQuincena, onlyRegalias, debouncedHistorySearch]);
 
   const isSearching = Boolean(historySearchTerm && historySearchTerm.trim() !== '');
 
@@ -161,7 +170,7 @@ export const PayrollHistoryTab: React.FC<PayrollHistoryTabProps> = ({ isActive }
               </div>
 
               <button
-                onClick={fetchHistoryRecords}
+                onClick={() => fetchHistoryRecords()}
                 className="px-5 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl transition-all flex items-center justify-center gap-2 cursor-pointer shadow-xs active:scale-98 shrink-0"
               >
                 <RefreshCw className={`w-3.5 h-3.5 text-emerald-400 ${loadingHistory ? 'animate-spin' : ''}`} />
