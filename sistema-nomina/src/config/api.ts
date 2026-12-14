@@ -11,17 +11,22 @@ export const ENDPOINTS = {
   USUARIOS: `${API_URL}/api/usuarios`,
 };
 
+// Token activo mantenido exclusivamente en memoria RAM (nunca en localStorage)
+let inMemoryAuthToken: string | null = null;
+
+export const setAuthToken = (token: string | null): void => {
+  inMemoryAuthToken = token;
+};
+
+export const getAuthToken = (): string | null => inMemoryAuthToken;
+
+export const clearAuthToken = (): void => {
+  inMemoryAuthToken = null;
+};
+
 axios.interceptors.request.use((config) => {
-  try {
-    const authData = localStorage.getItem('auth_user');
-    if (authData) {
-      const user = JSON.parse(authData);
-      if (user?.tokenSesion) {
-        config.headers.Authorization = `Bearer ${user.tokenSesion}`;
-      }
-    }
-  } catch (error) {
-    console.error('[Axios] Error al adjuntar token de autorización:', error);
+  if (inMemoryAuthToken) {
+    config.headers.Authorization = `Bearer ${inMemoryAuthToken}`;
   }
   return config;
 }, (error) => {
@@ -33,7 +38,9 @@ axios.interceptors.response.use(
   (error) => {
     if (error.response?.status === 401) {
       console.warn('[Axios] Sesión expirada o no autorizada (401). Limpiando credenciales...');
+      clearAuthToken();
       localStorage.removeItem('auth_user');
+      window.dispatchEvent(new Event('auth:unauthorized'));
     }
     return Promise.reject(error);
   }

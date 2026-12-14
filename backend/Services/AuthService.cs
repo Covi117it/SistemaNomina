@@ -1,5 +1,6 @@
 using System;
 using System.Security.Cryptography;
+using System.Text;
 using System.Threading.Tasks;
 using backend.Data;
 using backend.DTOs;
@@ -20,6 +21,11 @@ namespace backend.Services
         {
             _db = db;
             _cache = cache;
+        }
+
+        private static string HashToken(string token)
+        {
+            return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
         }
 
         public async Task<AuthResult<LoginResponseDto>> IniciarSesionAsync(LoginRequestDto request, string ipCliente)
@@ -48,6 +54,7 @@ namespace backend.Services
             usuario.UltimoAcceso = DateTime.UtcNow;
 
             string tokenGenerado = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+            string tokenHash = HashToken(tokenGenerado);
             var expiracion = request.RememberMe 
                 ? DateTime.UtcNow.AddDays(30) 
                 : DateTime.UtcNow.AddHours(24);
@@ -55,7 +62,7 @@ namespace backend.Services
             var nuevaSesion = new SesionUsuario
             {
                 UsuarioId = usuario.Id,
-                Token = tokenGenerado,
+                Token = tokenHash,
                 FechaCreacion = DateTime.UtcNow,
                 FechaExpiracion = expiracion,
                 UltimoUso = DateTime.UtcNow,
@@ -96,19 +103,21 @@ namespace backend.Services
                 return new AuthResult<LoginResponseDto>(false, "Token de sesión no proporcionado.", StatusCodes.Status400BadRequest);
             }
 
+            string tokenHash = HashToken(token);
+
             var sesion = await _db.SesionesUsuarios
                 .Include(s => s.Usuario)
-                .FirstOrDefaultAsync(s => s.Token == token && s.Activa);
+                .FirstOrDefaultAsync(s => s.Token == tokenHash && s.Activa);
 
             if (sesion == null)
             {
-                _cache.Remove($"{CacheKeyPrefix}{token}");
+                _cache.Remove($"{CacheKeyPrefix}{tokenHash}");
                 return new AuthResult<LoginResponseDto>(false, "Sesión no encontrada.", StatusCodes.Status401Unauthorized);
             }
 
             if (sesion.FechaExpiracion < DateTime.UtcNow)
             {
-                _cache.Remove($"{CacheKeyPrefix}{token}");
+                _cache.Remove($"{CacheKeyPrefix}{tokenHash}");
                 sesion.Activa = false;
                 await _db.SaveChangesAsync();
                 return new AuthResult<LoginResponseDto>(false, "Sesión expirada.", StatusCodes.Status401Unauthorized);
@@ -116,7 +125,7 @@ namespace backend.Services
 
             if (!sesion.Usuario.Activo)
             {
-                _cache.Remove($"{CacheKeyPrefix}{token}");
+                _cache.Remove($"{CacheKeyPrefix}{tokenHash}");
                 sesion.Activa = false;
                 await _db.SaveChangesAsync();
                 return new AuthResult<LoginResponseDto>(false, "El usuario se encuentra inactivo. Contacte al administrador.", StatusCodes.Status400BadRequest);
@@ -127,7 +136,7 @@ namespace backend.Services
             sesion.FechaExpiracion = DateTime.UtcNow.AddDays(30);
             sesion.Usuario.UltimoAcceso = DateTime.UtcNow;
             await _db.SaveChangesAsync();
-            _cache.Remove($"{CacheKeyPrefix}{token}");
+            _cache.Remove($"{CacheKeyPrefix}{tokenHash}");
 
             var response = new LoginResponseDto(
                 sesion.Usuario.Id,
@@ -136,7 +145,7 @@ namespace backend.Services
                 sesion.Usuario.Rol,
                 sesion.Usuario.PermisosJson,
                 sesion.Usuario.Activo,
-                sesion.Token
+                token
             );
 
             return new AuthResult<LoginResponseDto>(true, null, StatusCodes.Status200OK, response);
@@ -146,9 +155,10 @@ namespace backend.Services
         {
             if (string.IsNullOrWhiteSpace(token)) return;
 
-            _cache.Remove($"{CacheKeyPrefix}{token}");
+            string tokenHash = HashToken(token);
+            _cache.Remove($"{CacheKeyPrefix}{tokenHash}");
             var sesion = await _db.SesionesUsuarios
-                .FirstOrDefaultAsync(s => s.Token == token);
+                .FirstOrDefaultAsync(s => s.Token == tokenHash);
 
             if (sesion != null)
             {
@@ -161,7 +171,8 @@ namespace backend.Services
         {
             if (string.IsNullOrWhiteSpace(token)) return null;
 
-            string cacheKey = $"{CacheKeyPrefix}{token}";
+            string tokenHash = HashToken(token);
+            string cacheKey = $"{CacheKeyPrefix}{tokenHash}";
             if (_cache.TryGetValue(cacheKey, out SesionUsuario? cachedSesion) && cachedSesion != null)
             {
                 return cachedSesion;
@@ -169,7 +180,7 @@ namespace backend.Services
 
             var sesion = await _db.SesionesUsuarios
                 .Include(s => s.Usuario)
-                .FirstOrDefaultAsync(s => s.Token == token && s.Activa);
+                .FirstOrDefaultAsync(s => s.Token == tokenHash && s.Activa);
 
             if (sesion != null && sesion.FechaExpiracion > DateTime.UtcNow && sesion.Usuario != null && sesion.Usuario.Activo)
             {
@@ -188,7 +199,8 @@ namespace backend.Services
         {
             if (string.IsNullOrWhiteSpace(token)) return;
 
-            _cache.Remove($"{CacheKeyPrefix}{token}");
+            string tokenHash = HashToken(token);
+            _cache.Remove($"{CacheKeyPrefix}{tokenHash}");
             if (sesionExistente != null)
             {
                 sesionExistente.Activa = false;
@@ -196,7 +208,7 @@ namespace backend.Services
             }
             else
             {
-                var s = await _db.SesionesUsuarios.FirstOrDefaultAsync(x => x.Token == token);
+                var s = await _db.SesionesUsuarios.FirstOrDefaultAsync(x => x.Token == tokenHash);
                 if (s != null)
                 {
                     s.Activa = false;

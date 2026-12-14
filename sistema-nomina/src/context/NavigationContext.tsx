@@ -3,6 +3,7 @@ import { Empleado } from '../types/empleado';
 import { Usuario } from '../types/usuario';
 import { secureStorage } from '../service/secureStorage';
 import { authApi } from '../service/api/authApi';
+import { setAuthToken, getAuthToken, clearAuthToken } from '../config/api';
 
 export type CurrentView = 
   | 'dashboard'
@@ -63,7 +64,7 @@ export const NavigationProvider: React.FC<{ children: React.ReactNode; initialVi
         if (token) {
           const user = await authApi.verificarSesion(token);
           if (user && user.activo) {
-            localStorage.setItem('auth_user', JSON.stringify(user));
+            setAuthToken(user.tokenSesion ?? token);
             setCurrentUser(user as Usuario);
             setCurrentView('dashboard');
             setIsCheckingAuth(false);
@@ -72,13 +73,24 @@ export const NavigationProvider: React.FC<{ children: React.ReactNode; initialVi
         }
       } catch (err) {
         console.warn('[Auto-Login] Sesión no válida o expirada:', err);
+        clearAuthToken();
         await secureStorage.eliminarToken();
-        localStorage.removeItem('auth_user');
       }
       setIsCheckingAuth(false);
     };
 
     verificarSesionPersistente();
+  }, []);
+
+  useEffect(() => {
+    const handleUnauthorized = () => {
+      clearAuthToken();
+      void secureStorage.eliminarToken();
+      setCurrentUser(null);
+      setCurrentView('login');
+    };
+    window.addEventListener('auth:unauthorized', handleUnauthorized);
+    return () => window.removeEventListener('auth:unauthorized', handleUnauthorized);
   }, []);
 
   const navigateTo = useCallback((view: CurrentView, options?: Partial<NavigationState>) => {
@@ -96,13 +108,13 @@ export const NavigationProvider: React.FC<{ children: React.ReactNode; initialVi
 
   const logout = useCallback(async () => {
     try {
-      const token = await secureStorage.obtenerToken();
+      const token = getAuthToken() || (await secureStorage.obtenerToken());
       await authApi.cerrarSesion(token || undefined);
     } catch (err) {
       console.warn('Error al cerrar sesión en el servidor:', err);
     } finally {
+      clearAuthToken();
       await secureStorage.eliminarToken();
-      localStorage.removeItem('auth_user');
       setCurrentUser(null);
       setCurrentView('login');
     }

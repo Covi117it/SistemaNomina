@@ -202,16 +202,6 @@ namespace backend.Services
             }
             sb.AppendLine();
 
-            sb.AppendLine("DELETE FROM `SesionesUsuarios`;");
-            var sesiones = await _db.SesionesUsuarios.AsNoTracking().OrderBy(s => s.Id).ToListAsync();
-            if (sesiones.Any())
-            {
-                sb.AppendLine("INSERT INTO `SesionesUsuarios` (`Id`, `UsuarioId`, `Token`, `FechaCreacion`, `FechaExpiracion`, `UltimoUso`, `Dispositivo`, `Activa`) VALUES");
-                var sessionValues = sesiones.Select(s => $"({s.Id}, {s.UsuarioId}, {SqlStr(s.Token)}, {SqlDate(s.FechaCreacion)}, {SqlDate(s.FechaExpiracion)}, {SqlDate(s.UltimoUso)}, {SqlStr(s.Dispositivo)}, {(s.Activa ? 1 : 0)})");
-                sb.AppendLine(string.Join(",\n", sessionValues) + ";");
-            }
-            sb.AppendLine();
-
             sb.AppendLine("DELETE FROM `AuditoriasAcciones`;");
             var auditorias = await _db.AuditoriasAcciones.AsNoTracking().OrderBy(a => a.Id).ToListAsync();
             if (auditorias.Any())

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Mail, Lock, Eye, EyeOff, Loader2, AlertCircle } from 'lucide-react';
 import { authApi } from '../service/api/authApi';
 import { secureStorage } from '../service/secureStorage';
+import { setAuthToken } from '../config/api';
 import { Usuario } from '../types/usuario';
 
 interface LoginPageProps {
@@ -30,8 +31,9 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
         rememberMe: rememberMe,
       });
 
-      // Guardar sesión en localStorage 
-      localStorage.setItem('auth_user', JSON.stringify(user));
+      // Mantener token activo solo en memoria RAM
+      setAuthToken(user.tokenSesion ?? null);
+      localStorage.removeItem('auth_user');
 
       if (user.tokenSesion && rememberMe) {
         await secureStorage.guardarToken(user.tokenSesion);
