@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.IO.Compression;
+using System.Security.Cryptography;
 using System.Text;
 using backend.Data;
 using Google.Apis.Auth.OAuth2;
@@ -46,9 +47,15 @@ namespace backend.Services
                     zip.CreateEntryFromFile(tempSqlPath, $"{backupName}.sql");
                 }
 
-                string backupKeyStr = Environment.GetEnvironmentVariable("BACKUP_ENCRYPTION_KEY") 
-                    ?? _config["GoogleDriveBackup:EncryptionKey"] 
-                    ?? "NominaBackupClaveSegura2026!";
+                string? backupKeyStr = Environment.GetEnvironmentVariable("BACKUP_ENCRYPTION_KEY")
+                    ?? _config["GoogleDriveBackup:EncryptionKey"];
+
+                if (string.IsNullOrWhiteSpace(backupKeyStr))
+                {
+                    throw new InvalidOperationException(
+                        "Falta la variable 'BACKUP_ENCRYPTION_KEY' (o 'GoogleDriveBackup:EncryptionKey'). Respaldo cancelado por seguridad.");
+                }
+
                 tempEncryptedPath = Path.Combine(Path.GetTempPath(), $"{backupName}.zip.enc");
                 await CifrarArchivoAsync(tempZipPath, tempEncryptedPath, backupKeyStr);
                 
@@ -111,18 +118,22 @@ namespace backend.Services
 
         private static async Task CifrarArchivoAsync(string inputFile, string outputFile, string secretKey)
         {
-            byte[] key = System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(secretKey));
-            using var aes = System.Security.Cryptography.Aes.Create();
-            aes.Key = key;
-            aes.GenerateIV();
+            byte[] key = SHA256.HashData(Encoding.UTF8.GetBytes(secretKey));
+            byte[] plainBytes = await File.ReadAllBytesAsync(inputFile);
+            byte[] nonce = RandomNumberGenerator.GetBytes(12);
+            byte[] cipherBytes = new byte[plainBytes.Length];
+            byte[] tag = new byte[16];
 
+            using var aesGcm = new AesGcm(key, 16);
+            aesGcm.Encrypt(nonce, plainBytes, cipherBytes, tag);
+
+            // Cabecera explícita "GCM1" (4 bytes) + Nonce (12) + Tag (16) + Ciphertext
+            byte[] magic = Encoding.ASCII.GetBytes("GCM1");
             using var outStream = new FileStream(outputFile, FileMode.Create, FileAccess.Write);
-            await outStream.WriteAsync(aes.IV, 0, aes.IV.Length);
-
-            using var encryptor = aes.CreateEncryptor();
-            using var cryptoStream = new System.Security.Cryptography.CryptoStream(outStream, encryptor, System.Security.Cryptography.CryptoStreamMode.Write);
-            using var inStream = new FileStream(inputFile, FileMode.Open, FileAccess.Read);
-            await inStream.CopyToAsync(cryptoStream);
+            await outStream.WriteAsync(magic);
+            await outStream.WriteAsync(nonce);
+            await outStream.WriteAsync(tag);
+            await outStream.WriteAsync(cipherBytes);
         }
 
         private async Task<string> GenerarScriptSqlNativoAsync()

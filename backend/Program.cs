@@ -31,7 +31,6 @@ builder.Services.AddScoped<IEmailService, EmailService>();
 builder.Services.AddScoped<IEmpleadoService, EmpleadoService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IMariaDbBackupService, MariaDbBackupService>();
-builder.Services.AddDataProtection();
 builder.Services.AddSingleton<ICryptoService, CryptoService>();
 builder.Services.AddScoped<PreviewQuincenaQueryHandler>();
 builder.Services.AddScoped<ProcesarQuincenaCommandHandler>();
