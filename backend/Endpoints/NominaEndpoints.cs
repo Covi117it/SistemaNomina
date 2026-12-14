@@ -8,6 +8,7 @@ using backend.Services;
 using backend.Data;
 using backend.Models;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 
 namespace backend.Endpoints
 {
@@ -23,6 +24,7 @@ namespace backend.Endpoints
                 await handler.HandleAsync(new PreviewQuincenaQuery(file))
             )
             .RequirePermission(Permissions.NominaProcess)
+            .WithMetadata(new RequestSizeLimitAttribute(10 * 1024 * 1024))
             .WithSummary("Lee el Excel de pagos quincenales y realiza el cruce automático con la BD.")
             .DisableAntiforgery();
 
