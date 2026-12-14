@@ -3,12 +3,6 @@ use keyring::Entry;
 const SERVICE_NAME: &str = "enfoco_sistema_nomina";
 const ACCOUNT_NAME: &str = "active_session_token";
 
-// Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
-#[tauri::command]
-fn greet(name: &str) -> String {
-    format!("Hello, {}! You've been greeted from Rust!", name)
-}
-
 #[tauri::command]
 fn log_terminal(msg: String) {
     println!("\x1b[1;32m[AUTO-UPDATE]\x1b[0m {}", msg);
@@ -54,7 +48,6 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .invoke_handler(tauri::generate_handler![
-            greet, 
             log_terminal,
             guardar_token_seguro,
             obtener_token_seguro,

@@ -19,7 +19,8 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self' tauri:; connect-src 'self' https://sistemanomina.onrender.com http://localhost:5289; style-src 'self' 'unsafe-inline'; img-src 'self' data: asset:;"
+      "csp": "default-src 'self' tauri:; connect-src 'self' https://sistemanomina.onrender.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: asset:; worker-src 'self' blob:; object-src 'none'; base-uri 'self';",
+      "devCsp": "default-src 'self' tauri:; connect-src 'self' https://sistemanomina.onrender.com http://localhost:5289 http://127.0.0.1:5289 ws://localhost:1420; style-src 'self' 'unsafe-inline'; img-src 'self' data: asset:; worker-src 'self' blob:; object-src 'none'; base-uri 'self';"
     }
   },
   "bundle": {

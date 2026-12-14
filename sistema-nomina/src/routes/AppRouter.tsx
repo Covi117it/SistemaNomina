@@ -28,10 +28,11 @@ const PageLoader = () => (
 );
 
 export const AppRouter: React.FC = () => {
-  const { canManageUsers, canCreateEmployee, canProcessPayroll, canManageEvents } = useAuthorization();
+  const { canManageUsers, canCreateEmployee, canProcessPayroll, canManageEvents, canSendPaystubs } = useAuthorization();
 
   const {
     currentView,
+    currentUser,
     selectedEmpleado,
     selectedUsuario,
     selectedEventDate,
@@ -85,8 +86,17 @@ export const AppRouter: React.FC = () => {
   }, [currentView]);
 
   useEffect(() => {
+    if (!currentUser && currentView !== 'login') {
+      navigateTo('login');
+      return;
+    }
+    if (!currentUser) return;
+
     if (
-      (currentView === 'users-management' || currentView === 'create-user' || currentView === 'edit-user') &&
+      (currentView === 'users-management' ||
+        currentView === 'create-user' ||
+        currentView === 'edit-user' ||
+        currentView === 'user-audit') &&
       !canManageUsers
     ) {
       setNotification({
@@ -108,6 +118,14 @@ export const AppRouter: React.FC = () => {
       navigateTo('payroll-history');
     }
 
+    if (currentView === 'distribution-pdf' && !canSendPaystubs) {
+      setNotification({
+        message: 'Acceso denegado: No tienes permisos para distribuir volantes de pago.',
+        type: 'error',
+      });
+      navigateTo('dashboard');
+    }
+
     if (currentView === 'create-event' && !canManageEvents) {
       setNotification({
         message: 'Acceso denegado: No tienes permisos para crear eventos en la agenda.',
@@ -115,7 +133,7 @@ export const AppRouter: React.FC = () => {
       });
       navigateTo('dashboard');
     }
-  }, [currentView, canManageUsers, canCreateEmployee, canProcessPayroll, canManageEvents]);
+  }, [currentView, currentUser, canManageUsers, canCreateEmployee, canProcessPayroll, canManageEvents, canSendPaystubs]);
 
   return (
     <div className={`min-h-screen text-slate-900 font-sans antialiased ${currentView === 'login' ? '' : 'bg-[#f4f7f4] p-4 md:p-8'}`}>
@@ -130,9 +148,10 @@ export const AppRouter: React.FC = () => {
       )}
 
       <Suspense fallback={<PageLoader />}>
-         {currentView === 'login' && (
+        {!currentUser || currentView === 'login' ? (
           <LoginPage onLoginSuccess={(user) => navigateTo('dashboard', { currentUser: user })} />
-        )}
+        ) : (
+        <>
 
         {currentView === 'dashboard' && (
           <DashboardPage
@@ -306,6 +325,8 @@ export const AppRouter: React.FC = () => {
             onNavigateToHistory={() => navigateTo('payroll-history')}
             onNavigateToDistribution={() => navigateTo('distribution-pdf')}
           />
+        )}
+        </>
         )}
       </Suspense>
     </div>
