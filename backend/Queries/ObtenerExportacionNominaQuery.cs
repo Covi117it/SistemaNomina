@@ -19,6 +19,7 @@ namespace backend.Application.Features.Nomina.Queries
         public async Task<(byte[] Bytes, string NombreArchivo)?> HandleAsync(int id)
         {
             var periodo = await _context.NominaPeriodos
+                .AsNoTracking()
                 .Include(p => p.Detalles)
                 .FirstOrDefaultAsync(p => p.Id == id);
 

@@ -23,6 +23,7 @@ namespace backend.Endpoints
             userGroup.MapGet("/", async (AppDbContext db) =>
             {
                 var usuarios = await db.Usuarios
+                    .AsNoTracking()
                     .OrderBy(u => u.NombreCompleto)
                     .Select(u => new UsuarioDto(
                         u.Id,
@@ -40,7 +41,7 @@ namespace backend.Endpoints
 
             userGroup.MapGet("/{id:int}", async (int id, AppDbContext db) =>
             {
-                var usuario = await db.Usuarios.FindAsync(id);
+                var usuario = await db.Usuarios.AsNoTracking().FirstOrDefaultAsync(u => u.Id == id);
                 if (usuario == null) return Results.NotFound(new { message = "Usuario no encontrado." });
                 return Results.Ok(new UsuarioDto(
                     usuario.Id,
@@ -81,7 +82,7 @@ namespace backend.Endpoints
 
                 var emailNormalizado = dto.Email.Trim().ToLower();
 
-                bool yaExiste = await db.Usuarios.AnyAsync(u => u.Email.ToLower() == emailNormalizado);
+                bool yaExiste = await db.Usuarios.AnyAsync(u => u.Email == emailNormalizado);
                 if (yaExiste)
                 {
                     return Results.BadRequest(new { message = "Ya existe un usuario registrado con este correo electrónico." });
@@ -148,7 +149,7 @@ namespace backend.Endpoints
                 var emailNormalizado = dto.Email.Trim().ToLower();
 
                 bool emailDuplicado = await db.Usuarios
-                    .AnyAsync(u => u.Email.ToLower() == emailNormalizado && u.Id != id);
+                    .AnyAsync(u => u.Email == emailNormalizado && u.Id != id);
                 if (emailDuplicado)
                 {
                     return Results.BadRequest(new { message = "El correo ya está en uso por otro usuario." });

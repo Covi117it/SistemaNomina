@@ -40,18 +40,27 @@ namespace backend.Application.Features.Nomina.Queries
 
             var eventosList = new List<object>();
 
-            NominaPeriodo? periodoActual = null;
-            List<NominaPeriodo> periodosHistorial = new();
+            var inicioAnio = new DateTime(targetAnio, 1, 1);
+            var finAnio = inicioAnio.AddYears(1);
+            var inicioMes = new DateTime(targetAnio, targetMes, 1);
+            var finMes = inicioMes.AddMonths(1);
+
+            bool nominaProcesadaEnDiaAsignado = false;
+            int totalEmpleadosPeriodoActual = 0;
             try
             {
-                // Histórico de nóminas procesadas en este año y mes
-                periodosHistorial = await _db.NominaPeriodos
-                    .Include(p => p.Detalles)
-                    .Where(p => p.FechaProcesado.Year == targetAnio && p.Mes == targetMes)
+                // Proyección ligera sin Include(Detalles) para evitar over-fetching
+                var periodoResumen = await _db.NominaPeriodos
                     .AsNoTracking()
-                    .ToListAsync();
+                    .Where(p => p.FechaProcesado >= inicioAnio && p.FechaProcesado < finAnio && p.Mes == targetMes && p.Quincena == currentQuincenaCode)
+                    .Select(p => new { TotalEmpleados = p.Detalles.Count })
+                    .FirstOrDefaultAsync();
 
-                periodoActual = periodosHistorial.FirstOrDefault(p => p.Quincena == currentQuincenaCode);
+                if (periodoResumen != null)
+                {
+                    nominaProcesadaEnDiaAsignado = true;
+                    totalEmpleadosPeriodoActual = periodoResumen.TotalEmpleados;
+                }
             }
             catch (Exception ex)
             {
@@ -59,8 +68,7 @@ namespace backend.Application.Features.Nomina.Queries
             }
 
             // Reglas de estado para eventos automáticos
-            bool nominaProcesadaEnDiaAsignado = periodoActual != null;
-            bool correosEnviadosEnDiaAsignado = periodoActual != null && periodoActual.FechaCorreosEnviados.HasValue;
+            bool correosEnviadosEnDiaAsignado = false;
 
             int effectiveReminderDay = (hoy.Year == targetAnio && hoy.Month == targetMes && hoy.Day > assignedPayrollDay && !nominaProcesadaEnDiaAsignado) 
                 ? hoy.Day 
@@ -80,7 +88,7 @@ namespace backend.Application.Features.Nomina.Queries
                         time = "Procesada",
                         startTime = "07:00",
                         title = $"Supervisión de Quincena ({quincenaLabel})",
-                        description = $"Quincena procesada exitosamente ({periodoActual?.Detalles?.Count ?? 0} empleados)",
+                        description = $"Quincena procesada exitosamente ({totalEmpleadosPeriodoActual} empleados)",
                         badge = "COMPLETADO",
                         eventType = "payroll-completed"
                     });
@@ -124,7 +132,7 @@ namespace backend.Application.Features.Nomina.Queries
             try
             {
                 var eventosUsuarios = await _db.EventosRecordatorios
-                    .Where(e => e.FechaHora.Year == targetAnio && e.FechaHora.Month == targetMes)
+                    .Where(e => e.FechaHora >= inicioMes && e.FechaHora < finMes)
                     .OrderBy(e => e.FechaHora)
                     .AsNoTracking()
                     .ToListAsync();

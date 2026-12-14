@@ -34,7 +34,7 @@ namespace backend.Services
             var emailNormalizado = request.Email.Trim().ToLower();
 
             var usuario = await _db.Usuarios
-                .FirstOrDefaultAsync(u => u.Email.ToLower() == emailNormalizado);
+                .FirstOrDefaultAsync(u => u.Email == emailNormalizado);
 
             string hashAComparar = usuario?.PasswordHash ?? DummyPasswordHash;
             bool passwordValida = BCrypt.Net.BCrypt.Verify(request.Password, hashAComparar);

@@ -46,12 +46,13 @@ namespace backend.Application.Features.Nomina.Commands
                                        .Distinct()
                                        .ToList();
 
-            var empleadosExistentes = await _db.Empleados
-                                              .Where(e => codigosUnicos.Contains(e.Codigo))
-                                              .Select(e => e.Codigo)
-                                              .ToListAsync();
+            var listaEmpleados = await _db.Empleados
+                .AsNoTracking()
+                .Where(e => codigosUnicos.Contains(e.Codigo))
+                .ToListAsync();
+            var empMap = listaEmpleados.ToDictionary(e => e.Codigo.Trim(), StringComparer.OrdinalIgnoreCase);
 
-            var codigosFaltantes = codigosUnicos.Except(empleadosExistentes, StringComparer.OrdinalIgnoreCase).ToList();
+            var codigosFaltantes = codigosUnicos.Where(c => !empMap.ContainsKey(c)).ToList();
             if (codigosFaltantes.Count > 0)
             {
                 return Results.BadRequest(new
@@ -95,12 +96,6 @@ namespace backend.Application.Features.Nomina.Commands
 
                 await _db.NominaPeriodos.AddAsync(nuevoPeriodo);
                 await _db.SaveChangesAsync();
-
-                var listaEmpleados = await _db.Empleados
-                    .AsNoTracking()
-                    .Where(e => codigosUnicos.Contains(e.Codigo))
-                    .ToListAsync();
-                var empMap = listaEmpleados.ToDictionary(e => e.Codigo.Trim(), StringComparer.OrdinalIgnoreCase);
 
                 foreach (var item in command.ItemsNomina)
                 {

@@ -60,7 +60,7 @@ namespace backend.Services
             }
 
             int totalFiltrados = await query.CountAsync();
-            int size = pageSize > 0 ? pageSize : 10;
+            int size = Math.Clamp(pageSize > 0 ? pageSize : 10, 1, 100);
             int totalPages = (int)Math.Ceiling((double)totalFiltrados / size);
             if (totalPages == 0) totalPages = 1;
             int currentPage = page > 0 ? page : 1;
