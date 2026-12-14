@@ -32,16 +32,16 @@ namespace backend.DTOs
 
     public record CrearUsuarioDto(
         [Required, MaxLength(150)] string NombreCompleto,
-        [Required, EmailAddress, MaxLength(150)] string Email,
-        [Required, MinLength(8), MaxLength(128)] string Password,
+        [Required, EmailAddress(ErrorMessage = "El correo electrónico no es válido."), MaxLength(150)] string Email,
+        [Required, MinLength(8, ErrorMessage = "La contraseña debe tener al menos 8 caracteres."), MaxLength(128)] string Password,
         [Required] string Rol,
         string? PermisosJson = null
     );
 
     public record ActualizarUsuarioDto(
         [Required, MaxLength(150)] string NombreCompleto,
-        [Required, EmailAddress, MaxLength(150)] string Email,
-        [MinLength(8), MaxLength(128)] string? Password,
+        [Required, EmailAddress(ErrorMessage = "El correo electrónico no es válido."), MaxLength(150)] string Email,
+        [MinLength(8, ErrorMessage = "La contraseña debe tener al menos 8 caracteres."), MaxLength(128)] string? Password,
         [Required] string Rol,
         string? PermisosJson = null,
         bool Activo = true

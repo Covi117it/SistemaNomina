@@ -102,7 +102,8 @@ builder.Services.AddCors(options =>
             return esTauriLocalhost || esTauriScheme || esDevLocal;
         })
         .AllowAnyHeader()
-        .AllowAnyMethod();
+        .AllowAnyMethod()
+        .WithExposedHeaders("Content-Disposition");
     });
 });
 

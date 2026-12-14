@@ -46,7 +46,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
         </div>
       </div>
 
-      {actions && <div className="flex items-center gap-3">{actions}</div>}
+      {actions && <div className="flex items-center gap-3 md:pr-24">{actions}</div>}
     </div>
   );
 };

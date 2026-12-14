@@ -125,8 +125,8 @@ export const CreateUserPage: React.FC<CreateUserPageProps> = ({
     }
 
     if (!isEditMode || password.trim() !== '') {
-      if (password.length < 6) {
-        setError('La contraseña debe tener al menos 6 caracteres.');
+      if (password.length < 8) {
+        setError('La contraseña debe tener al menos 8 caracteres.');
         return;
       }
       if (password !== confirmPassword) {
@@ -180,7 +180,11 @@ export const CreateUserPage: React.FC<CreateUserPageProps> = ({
         onBack();
       }
     } catch (err: any) {
-      const msg = err.response?.data?.message || 'Error al guardar el usuario en el servidor.';
+      const data = err.response?.data;
+      const validationMsg = data?.errors
+        ? (Object.values(data.errors).flat()[0] as string | undefined)
+        : undefined;
+      const msg = data?.message || data?.mensaje || validationMsg || 'Error al guardar el usuario en el servidor.';
       setError(msg);
     } finally {
       setSaving(false);
