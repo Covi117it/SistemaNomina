@@ -40,52 +40,89 @@ export const PDFPaystubModal: React.FC<PDFPaystubModalProps> = ({
   const [scale, setScale] = useState<number>(1.2);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
-  useEffect(() => {
-    if (isOpen && item) {
-      fetchPdf();
-    } else {
-      if (pdfUrl) {
-        URL.revokeObjectURL(pdfUrl);
-        setPdfUrl(null);
-      }
+    useEffect(() => {
+    if (!isOpen || !item) {
+      setPdfUrl(null);
       setPdfDoc(null);
+      return;
     }
-  }, [isOpen, item]);
 
-  const fetchPdf = async () => {
-    if (!item) return;
-    setLoading(true);
-    setError(null);
+    let cancelled = false;
+    let activeUrl: string | null = null;
+    let activeDoc: pdfjsLib.PDFDocumentProxy | null = null;
+    let loadingTask: pdfjsLib.PDFDocumentLoadingTask | null = null;
+    const controller = new AbortController();
 
-    try {
-      const response = await axios.post(
-        `${ENDPOINTS.NOMINA}/generar-volante-pdf?conceptoPeriodo=${encodeURIComponent(conceptoPeriodo)}`,
-        item,
-        { responseType: 'blob' }
-      );
+    const loadPdf = async () => {
+      setLoading(true);
+      setError(null);
 
-      const blob = new Blob([response.data], { type: 'application/pdf' });
-      const url = URL.createObjectURL(blob);
-      setPdfUrl(url);
+      try {
+        const response = await axios.post(
+          `${ENDPOINTS.NOMINA}/generar-volante-pdf?conceptoPeriodo=${encodeURIComponent(conceptoPeriodo)}`,
+          item,
+          { responseType: 'blob', signal: controller.signal }
+        );
 
-      const arrayBuffer = await blob.arrayBuffer();
-      const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
-      const doc = await loadingTask.promise;
-      setPdfDoc(doc);
-      setNumPages(doc.numPages);
-      setPageNum(1);
-    } catch (err) {
-      setError('No se pudo generar la vista previa del comprobante PDF.');
-    } finally {
-      setLoading(false);
-    }
-  };
+        if (cancelled) return;
+
+        const blob = new Blob([response.data], { type: 'application/pdf' });
+        const url = URL.createObjectURL(blob);
+        activeUrl = url;
+        setPdfUrl(url);
+
+        const arrayBuffer = await blob.arrayBuffer();
+        if (cancelled) return;
+
+        loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
+        const doc = await loadingTask.promise;
+
+        if (cancelled) {
+          void loadingTask.destroy();
+          return;
+        }
+
+        activeDoc = doc;
+        setPdfDoc(doc);
+        setNumPages(doc.numPages);
+        setPageNum(1);
+      } catch (err: any) {
+        if (!cancelled && !axios.isCancel(err)) {
+          setError('No se pudo generar la vista previa del comprobante PDF.');
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    };
+
+    loadPdf();
+
+    return () => {
+      cancelled = true;
+      controller.abort();
+      if (loadingTask) {
+        void loadingTask.destroy();
+      }
+      if (activeDoc) {
+        void activeDoc.cleanup();
+      }
+      if (activeUrl) {
+        URL.revokeObjectURL(activeUrl);
+      }
+      setPdfUrl(null);
+      setPdfDoc(null);
+    };
+  }, [isOpen, item, conceptoPeriodo]);
 
   useEffect(() => {
     if (!pdfDoc || !canvasRef.current) return;
-    let renderTask: any = null;
+    let isCancelled = false;
+    let renderTask: pdfjsLib.RenderTask | null = null;
 
     pdfDoc.getPage(pageNum).then((page) => {
+      if (isCancelled) return;
       const canvas = canvasRef.current;
       if (!canvas) return;
       const context = canvas.getContext('2d');
@@ -95,16 +132,16 @@ export const PDFPaystubModal: React.FC<PDFPaystubModalProps> = ({
       canvas.height = viewport.height;
       canvas.width = viewport.width;
 
-      const renderContext = {
+      renderTask = page.render({
         canvasContext: context,
-        viewport: viewport,
-        canvas: canvas,
-      };
-
-      renderTask = page.render(renderContext);
-    });
+        viewport,
+        canvas,
+      });
+      renderTask.promise.catch(() => {});
+    }).catch(() => {});
 
     return () => {
+      isCancelled = true;
       if (renderTask) {
         renderTask.cancel();
       }
