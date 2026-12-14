@@ -146,14 +146,39 @@ namespace backend.Services
         {
             if (empleadosLote == null || empleadosLote.Count == 0) return 0;
 
+            var codigosUnicos = empleadosLote
+                .Select(e => e.Codigo?.Trim())
+                .Where(c => !string.IsNullOrWhiteSpace(c))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            if (codigosUnicos.Count == 0) return 0;
+
+            var existentesMap = new Dictionary<string, Empleado>(StringComparer.OrdinalIgnoreCase);
+            foreach (var chunk in codigosUnicos.Chunk(500))
+            {
+                var encontrados = await _db.Empleados
+                    .Where(e => chunk.Contains(e.Codigo))
+                    .ToListAsync();
+
+                foreach (var encontrado in encontrados)
+                {
+                    existentesMap[encontrado.Codigo.Trim()] = encontrado;
+                }
+            }
+
+            var ahora = DateTime.UtcNow;
             int procesados = 0;
+
             foreach (var emp in empleadosLote)
             {
-                if (string.IsNullOrWhiteSpace(emp.Codigo)) continue;
-                var existente = await _db.Empleados.FindAsync(emp.Codigo);
+                var codigoLimpio = emp.Codigo?.Trim();
+                if (string.IsNullOrWhiteSpace(codigoLimpio)) continue;
+
+                emp.Codigo = codigoLimpio;
                 ValidarYFormatearDocumento(emp.Cedula, emp.TipoDocumento, out var docFormateado, out _);
 
-                if (existente != null)
+                if (existentesMap.TryGetValue(codigoLimpio, out var existente))
                 {
                     existente.Nombres = emp.Nombres;
                     existente.TipoDocumento = emp.TipoDocumento;
@@ -163,18 +188,21 @@ namespace backend.Services
                     existente.FechaIngreso = emp.FechaIngreso;
                     existente.FechaNacimiento = emp.FechaNacimiento;
                     existente.Email = emp.Email;
-                    existente.FechaActualizacion = DateTime.UtcNow;
+                    existente.FechaActualizacion = ahora;
                 }
                 else
                 {
                     emp.Cedula = docFormateado;
                     emp.EStatus = string.IsNullOrWhiteSpace(emp.EStatus) ? "ACTIVO" : emp.EStatus;
-                    emp.FechaCreacion = DateTime.UtcNow;
-                    emp.FechaActualizacion = DateTime.UtcNow;
+                    emp.FechaCreacion = ahora;
+                    emp.FechaActualizacion = ahora;
                     await _db.Empleados.AddAsync(emp);
+                    existentesMap[codigoLimpio] = emp; 
                 }
+
                 procesados++;
             }
+
             await _db.SaveChangesAsync();
             _cache.Remove(CacheKeyTotales);
             return procesados;
