@@ -33,18 +33,18 @@ namespace backend.DTOs
     public record CrearUsuarioDto(
         [Required, MaxLength(150)] string NombreCompleto,
         [Required, EmailAddress, MaxLength(150)] string Email,
-        [Required, MinLength(6)] string Password,
+        [Required, MinLength(8), MaxLength(128)] string Password,
         [Required] string Rol,
-        string PermisosJson = "[]"
+        string? PermisosJson = null
     );
 
     public record ActualizarUsuarioDto(
         [Required, MaxLength(150)] string NombreCompleto,
         [Required, EmailAddress, MaxLength(150)] string Email,
-        string? Password, 
+        [MinLength(8), MaxLength(128)] string? Password,
         [Required] string Rol,
-        string PermisosJson,
-        bool Activo
+        string? PermisosJson = null,
+        bool Activo = true
     );
 
     public record VerificarSesionRequestDto(

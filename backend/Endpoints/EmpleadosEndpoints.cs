@@ -1,4 +1,5 @@
 using backend.Application.Features.Empleados.Queries;
+using backend.DTOs;
 using backend.Models;
 using backend.Services;
 using backend.Common;
@@ -44,9 +45,9 @@ namespace backend.Endpoints
             .WithSummary("Obtiene el siguiente código autoincrementable sugerido de empleado desde el servidor.");
 
             // Registro de nuevo empleado con validación de documento
-            group.MapPost("/", async (Empleado nuevoEmpleado, IEmpleadoService empleadoService, AppDbContext db, HttpContext httpContext) =>
+            group.MapPost("/", async (EmpleadoUpsertDto dto, IEmpleadoService empleadoService, AppDbContext db, HttpContext httpContext) =>
             {
-                var resultado = await empleadoService.CrearEmpleadoAsync(nuevoEmpleado);
+                var resultado = await empleadoService.CrearEmpleadoAsync(dto.ToEntity());
                 if (!resultado.Exito)
                 {
                     return Results.BadRequest(new { mensaje = resultado.MensajeError });
@@ -65,9 +66,10 @@ namespace backend.Endpoints
             .WithSummary("Registra un nuevo empleado con validación de documento.");
 
             // Actualización de datos de un empleado por código
-            group.MapPut("/{codigo}", async (string codigo, Empleado datosEditados, IEmpleadoService empleadoService, AppDbContext db, HttpContext httpContext) =>
+            group.MapPut("/{codigo}", async (string codigo, EmpleadoUpsertDto dto, IEmpleadoService empleadoService, AppDbContext db, HttpContext httpContext) =>
             {
-                var resultado = await empleadoService.ActualizarEmpleadoAsync(codigo, datosEditados);
+                var entidad = dto.ToEntity();
+                var resultado = await empleadoService.ActualizarEmpleadoAsync(codigo, entidad);
                 if (!resultado.Exito)
                 {
                     if (resultado.MensajeError != null && resultado.MensajeError.Contains("No se encontró"))
@@ -81,7 +83,7 @@ namespace backend.Endpoints
                 if (currentUser != null)
                 {
                     var ip = httpContext.Connection.RemoteIpAddress?.ToString() ?? "127.0.0.1";
-                    await AuditoriaHelper.RegistrarAsync(db, currentUser.Id, "EMPLEADOS", "action", $"Actualizó datos del colaborador #{codigo}", $"{datosEditados.Nombres} • Puesto: {datosEditados.Puesto}", ip);
+                    await AuditoriaHelper.RegistrarAsync(db, currentUser.Id, "EMPLEADOS", "action", $"Actualizó datos del colaborador #{codigo}", $"{entidad.Nombres} • Puesto: {entidad.Puesto}", ip);
                 }
 
                 return Results.Ok(resultado.Empleado);
@@ -90,13 +92,17 @@ namespace backend.Endpoints
             .WithSummary("Actualiza los datos de un empleado por su código.");
 
             // Guardado o actualización masiva en lote
-            group.MapPost("/guardar-lote", async (List<Empleado> empleadosLote, IEmpleadoService empleadoService) =>
+            group.MapPost("/guardar-lote", async (List<EmpleadoUpsertDto> empleadosLote, IEmpleadoService empleadoService) =>
             {
                 if (empleadosLote == null || empleadosLote.Count == 0)
                 {
                     return Results.BadRequest(new { mensaje = "La lista de empleados a guardar no contiene registros." });
                 }
-                int procesados = await empleadoService.GuardarLoteAsync(empleadosLote);
+                if (empleadosLote.Count > 2000)
+                {
+                    return Results.BadRequest(new { mensaje = "El lote excede el máximo permitido de 2000 empleados por solicitud." });
+                }
+                int procesados = await empleadoService.GuardarLoteAsync(empleadosLote.Select(e => e.ToEntity()).ToList());
                 return Results.Ok(new 
                 { 
                     mensaje = "Sincronización masiva de empleados completada con éxito.", 
@@ -129,14 +135,15 @@ namespace backend.Endpoints
             // Cambio masivo de estatus
             group.MapPost("/toggle-estatus-todos", async (string nuevoEstatus, IEmpleadoService empleadoService) =>
             {
-                if (string.IsNullOrWhiteSpace(nuevoEstatus))
+                var estatusNormalizado = nuevoEstatus?.Trim().ToUpperInvariant();
+                if (estatusNormalizado != "ACTIVO" && estatusNormalizado != "INACTIVO")
                 {
-                    return Results.BadRequest(new { mensaje = "Debe especificar un estatus válido (ej. ACTIVO o INACTIVO)." });
+                    return Results.BadRequest(new { mensaje = "Debe especificar un estatus válido: ACTIVO o INACTIVO." });
                 }
-                int filasAfectadas = await empleadoService.CambiarEstatusTodosAsync(nuevoEstatus);
+                int filasAfectadas = await empleadoService.CambiarEstatusTodosAsync(estatusNormalizado);
                 return Results.Ok(new 
                 { 
-                    mensaje = $"Se actualizó el estatus a '{nuevoEstatus.ToUpperInvariant().Trim()}' para todos los empleados.", 
+                    mensaje = $"Se actualizó el estatus a '{estatusNormalizado}' para todos los empleados.", 
                     totalAfectados = filasAfectadas 
                 });
             })
